@@ -1,0 +1,511 @@
+# JustFixIt MCP server (`justfixit-mcp`)
+
+A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that
+lets an AI assistant (Claude Desktop, an IDE agent, or your own MCP client) ask
+JustFixIt to diagnose a computer problem, find a fix package, run it with the
+user's consent, and report the result.
+
+> **Status: source preview.** This repository is a curated snapshot of the
+> JustFixIt source, exported from source commit `62d989c6a1c5`. Repository
+> history is not published. There is no npm release and no public installer
+> yet, and the hosted JustFixIt API that this server talks to is **not open to
+> community users** yet (no public API-key sign-up). See
+> [docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md).
+
+This README is written for someone who has never seen the project. If you only
+want the short version: install Node 24 and pnpm, run the three commands in
+[Quick start](#quick-start), and read [How it talks to the rest of JustFixIt](#how-it-talks-to-the-rest-of-justfixit)
+before you point it at anything.
+
+## Contents
+
+- [What JustFixIt is](#what-justfixit-is)
+- [What this repository is](#what-this-repository-is)
+- [Who it is for](#who-it-is-for)
+- [Status and known gaps](#status-and-known-gaps)
+- [Quick start](#quick-start)
+- [Requirements per OS](#requirements-per-os)
+- [Repository layout](#repository-layout)
+- [Build and test](#build-and-test)
+- [Running the server](#running-the-server)
+- [Configuration (environment variables)](#configuration-environment-variables)
+- [The six MCP tools](#the-six-mcp-tools)
+- [How it talks to the rest of JustFixIt](#how-it-talks-to-the-rest-of-justfixit)
+- [JFX in one page](#jfx-in-one-page)
+- [Writing and submitting a JFX fix](#writing-and-submitting-a-jfx-fix)
+- [Signing and trust model](#signing-and-trust-model)
+- [Contributing](#contributing)
+- [Security reporting](#security-reporting)
+- [Open source](#open-source)
+- [License](#license)
+
+## What JustFixIt is
+
+JustFixIt diagnoses and repairs problems on Windows, macOS and Linux computers
+(and, today, Minecraft installs in particular). It is split into three public
+source repositories plus a hosted service:
+
+| Piece | Repository | What it does |
+| --- | --- | --- |
+| Local agent and desktop app | `justfixit-agent` | Rust engine that scans the machine, picks a fix, checks its signature, takes a backup, runs it and can roll it back. Ships with a Tauri desktop app. |
+| JFX language toolkit | `justfixit-jfx` | TypeScript parser, validator, dry-run planner and signing helpers for **JFX**, the JSON format every fix is written in. |
+| MCP server (this repo) | `justfixit-mcp` | Exposes JustFixIt to AI assistants over MCP. |
+| Hosted Repair API | not open source | The maintainers' hosted service (`api.justfixit.ai`): diagnosis, fix search, fix delivery and outcome collection. |
+
+A "fix" is a **JFX package**: a JSON document that lists, step by step, a
+small set of allowed operations (`FLUSH_DNS`, `RESTART_SERVICE`,
+`BACKUP_FILE`, …), how to tell whether the fix applies, how to undo it and how
+to check that it worked. Official packages are signed with an Ed25519 key, and
+the local agent refuses to run a package whose signature it cannot verify.
+
+## What this repository is
+
+`packages/mcp-server` is a small TypeScript program. It registers six MCP
+tools and turns each tool call into one HTTPS request to a JustFixIt Repair
+API. It does **not** repair anything itself, does not run shell commands, and
+does not read the local machine's state. Its jobs are:
+
+- input validation (strict [zod](https://zod.dev) schemas for every tool),
+- authentication (sends your `jfx_…` API key as a bearer token),
+- an SSRF guard (only a short allowlist of API hosts is accepted),
+- a consent gate for `justfixit_execute_fix` (asks the human through MCP
+  elicitation before anything runs),
+- rate limiting, retries with backoff, and optional Sentry / OpenTelemetry.
+
+`packages/shared-types` holds the TypeScript interfaces (`SystemState`,
+`JfxPackage`, `DiagnosisResult`, …) shared with the other JustFixIt packages.
+
+## Who it is for
+
+- People building or testing an MCP client who want to call JustFixIt tools.
+- Contributors who want to improve the MCP surface (schemas, consent, auth,
+  transports).
+- Anyone who runs their own compatible Repair API on `localhost`.
+
+It is **not** yet useful to end users on its own: without access to a Repair
+API (hosted or your own) every tool returns an error.
+
+## Status and known gaps
+
+What works today, as read from the code:
+
+- stdio transport (default) and Streamable HTTP transport (`/mcp`, plus
+  `/health`).
+- All six tool handlers are registered, with input validation, rate limiting and
+  retries. Handler coverage does not prove compatibility with a live Repair API.
+  The remote execution flow is incomplete (see below).
+- TLS enforcement: the HTTP transport refuses to listen on a non-loopback
+  address without a certificate and key.
+
+Known gaps (each is a TODO for maintainers, not a promise):
+
+- **TODO:** `src/cache.ts` (LRU cache), `src/queue.ts` (offline queue) and
+  `src/audit.ts` (audit log) are exported library pieces, but `server.ts` does
+  not create or pass them to the tool handlers. So the running server does not
+  cache diagnose/search results, does not queue outcome reports while offline,
+  and does not keep an audit log. The package README's "SQLite cache" and
+  "offline operation" sections describe the design, not the current code.
+- **TODO:** the `justfixit_execute_fix` description says the server
+  "validates package signature". The code does not verify a signature; it
+  sends an approval request to the API (`POST /api/v1/fix/execute`). This does
+  not dispatch a repair to a local agent. The separately invoked local agent
+  has its own signature checks (see
+  [Signing and trust model](#signing-and-trust-model)).
+- **TODO:** `packages/mcp-server/package.json` is marked `"private": true`
+  and has no `bin` entry, so there is no `npx`/global install. Run it from
+  source.
+- **TODO:** there is no public API-key issuance for the hosted API yet.
+- The legacy `user_confirmed: true` input still exists for MCP clients that
+  cannot do elicitation (see [execute_fix](#justfixit_execute_fix)).
+
+## Quick start
+
+```sh
+git clone https://github.com/JustFixIt-AI/justfixit-mcp.git
+cd justfixit-mcp
+corepack enable                    # gives you the pinned pnpm 10.34.5
+pnpm install --frozen-lockfile
+pnpm build                         # builds shared-types, then mcp-server
+pnpm test                          # vitest, no network, no keys
+```
+
+Then run it against a Repair API on your own machine (see
+[Running the server](#running-the-server)):
+
+```sh
+JUSTFIXIT_API_URL=http://localhost:8080 \
+JUSTFIXIT_API_KEY=jfx_your_key_here \
+node packages/mcp-server/dist/server.js
+```
+
+No accounts, keys or paid services are needed to build or test.
+
+## Requirements per OS
+
+| | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Node.js | 24 LTS (root `package.json` requires ≥ 20) | same | same |
+| pnpm | 10.34.5 via Corepack (`packageManager` field) | same | same |
+| Git | any recent | any recent | Git for Windows |
+| Native toolchain | none (pure TypeScript) | none | none |
+| Disk / RAM | about 1 GB for `node_modules`; 4 GB RAM | same | same |
+| Verified | yes (macOS arm64) | yes (Debian 13 x86_64) | not yet |
+
+Verification details are in
+[docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md#what-the-build-guide-was-verified-on).
+Install commands for Node and Corepack per OS are in
+[docs/public/SETUP.md](docs/public/SETUP.md#1-install-prerequisites); this
+repository needs only the Node part, not Rust, CMake or protoc.
+
+## Repository layout
+
+```text
+justfixit-mcp/
+├── README.md                 this file
+├── CONTRIBUTING.md           how to propose changes
+├── LICENSE, NOTICE           Apache License 2.0 and attribution notice
+├── TRADEMARKS.md             what you may and may not do with the name/logo
+├── THIRD_PARTY_NOTICES.md    licenses of every resolved npm dependency
+├── sbom.cdx.json             CycloneDX 1.5 software bill of materials
+├── EXPORT_MANIFEST.json      source commit, checks run, SHA-256 of every file
+├── package.json              workspace root: build/test scripts, engines, pnpm pin
+├── pnpm-workspace.yaml       workspace members + security overrides
+├── pnpm-lock.yaml            pinned dependency graph (do not hand-edit)
+├── tsconfig.base.json        shared TypeScript compiler settings (ES2022, ESNext)
+├── docs/
+│   ├── ARCHITECTURE.md       how the server is put together (start here for code)
+│   └── public/               project-wide guides shared by all three repos
+│       ├── README.md         guide hub, keys you might need
+│       ├── SETUP.md          build-from-source guide (all components)
+│       ├── INSTALL.md        installer status
+│       ├── USER_GUIDE.md     preview vs repair boundary
+│       ├── DEVELOP_JFX.md    write and preview a JFX package
+│       ├── CONTRIBUTING.md   long-form contribution rules
+│       ├── RELEASE_STATUS.md what is verified, what is not
+│       └── examples/         preview.jfx.json + check-jfx-example.mjs
+└── packages/
+    ├── mcp-server/           the MCP server (@justfixit/mcp-server)
+    │   ├── src/
+    │   │   ├── server.ts     tool registration, stdio + HTTP transports, CORS, TLS gate
+    │   │   ├── http.ts       HTTP entry point (forces transport=http)
+    │   │   ├── config.ts     environment parsing, API host allowlist
+    │   │   ├── auth.ts       API-key check, rate limiter, auth headers
+    │   │   ├── retry.ts      fetch with exponential backoff
+    │   │   ├── cache.ts      LRU cache (not wired yet)
+    │   │   ├── queue.ts      offline queue (not wired yet)
+    │   │   ├── audit.ts      audit log + structured logs (not wired yet)
+    │   │   ├── observability.ts  Sentry + OpenTelemetry, off unless configured
+    │   │   ├── tool-metrics.ts   per-tool OTel spans
+    │   │   ├── index.ts      public library exports
+    │   │   └── tools/        one file per MCP tool
+    │   └── tests/            vitest suites (all HTTP is mocked)
+    └── shared-types/         @justfixit/shared-types (interfaces only)
+        └── src/
+            ├── index.ts      SystemState, JfxPackage, DiagnosisResult, …
+            └── collection-manifest.ts  which system fields may leave the machine
+```
+
+`docs/public/` is shared across the three repositories, so a few of its
+commands refer to packages that live in `justfixit-jfx` or `justfixit-agent`
+(for example `@justfixit/jfx-lang`). In this repository use the commands in
+[Build and test](#build-and-test).
+
+## Build and test
+
+These are the documented commands; they come from `package.json` scripts.
+
+```sh
+pnpm install --frozen-lockfile     # never edit the lockfile to make it pass
+pnpm build                         # pnpm -r --workspace-concurrency=1 build (tsc)
+pnpm test                          # pnpm -r test  ->  vitest run in mcp-server
+```
+
+Useful variants:
+
+```sh
+pnpm --filter @justfixit/shared-types build
+pnpm --filter @justfixit/mcp-server build
+pnpm --filter @justfixit/mcp-server exec vitest run --pool=forks   # what CI is planned to run
+pnpm --filter @justfixit/mcp-server exec vitest run tests/tools/execute-fix.test.ts
+pnpm --filter @justfixit/mcp-server dev        # tsx watch, stdio
+pnpm --filter @justfixit/mcp-server dev:http   # tsx watch, HTTP
+pnpm --filter @justfixit/mcp-server lint       # needs an ESLint config; TODO: none is exported
+```
+
+The tests use a fake `fetch`, so they never call the network and need no key.
+`tests/helpers.ts` contains a fake `jfx_…` key that secret scanners may
+flag; it is test data.
+
+## Running the server
+
+### stdio (for desktop MCP clients)
+
+The MCP client starts the server as a subprocess and talks over stdin/stdout.
+Example client entry (Claude Desktop style `mcpServers` block):
+
+```json
+{
+  "mcpServers": {
+    "justfixit": {
+      "command": "node",
+      "args": ["/absolute/path/to/justfixit-mcp/packages/mcp-server/dist/server.js"],
+      "env": {
+        "JUSTFIXIT_API_URL": "http://localhost:8080",
+        "JUSTFIXIT_API_KEY": "jfx_your_key_here"
+      }
+    }
+  }
+}
+```
+
+Log lines go to stderr (`[justfixit] MCP server started (transport=stdio, …)`),
+so they never corrupt the protocol stream on stdout.
+
+### Streamable HTTP
+
+```sh
+JUSTFIXIT_API_URL=http://localhost:8080 JUSTFIXIT_API_KEY=jfx_your_key_here \
+node packages/mcp-server/dist/http.js
+# listens on http://127.0.0.1:3001
+```
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /mcp` | MCP JSON-RPC requests |
+| `GET /mcp` | server-sent events stream for server-initiated messages |
+| `DELETE /mcp` | end a session |
+| `GET /health` | liveness probe |
+| `OPTIONS *` | CORS preflight |
+
+Rules enforced in `server.ts`:
+
+- Binding to anything other than `localhost`, `127.0.0.1` or `::1` without
+  `JUSTFIXIT_TLS_CERT` **and** `JUSTFIXIT_TLS_KEY` makes the server refuse to
+  start.
+- CORS answers only a fixed origin list (`https://app.justfixit.ai`,
+  `https://dashboard.justfixit.ai`, `https://staging.justfixit.ai` and
+  `localhost`/`127.0.0.1` on ports 3000, 3001 and 5173). Other origins get no
+  `Access-Control-Allow-Origin` header, so browsers block them.
+- Sessions are on by default (`mcp-session-id` header); set
+  `JUSTFIXIT_ENABLE_SESSIONS=false` for stateless mode.
+
+## Configuration (environment variables)
+
+All configuration is read in `src/config.ts` (`loadConfig`) and
+`src/observability.ts`. Nothing is read from files.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `JUSTFIXIT_API_URL` | `https://api.justfixit.ai` | Repair API base URL. Must be `https://`, or `http://` on `localhost`/`127.0.0.1`/`0.0.0.0`. The host must be one of `api.justfixit.ai`, `api.staging.justfixit.ai`, `api.dev.justfixit.ai`, `localhost`, `127.0.0.1`, `0.0.0.0`. URLs with a user name or password are rejected. An invalid value stops the server at startup. |
+| `JUSTFIXIT_API_KEY` | empty | Your `jfx_…` key. Checked for shape only (`jfx_` prefix, length ≥ 8); the API does the real check. Empty means every tool returns "API key is required". |
+| `JUSTFIXIT_MODE` | `local` | `local` or `cloud`. Sent as the `X-JustFixIt-Mode` header; `execute_fix` sends `agent_id` `local-agent` or `cloud-agent` accordingly. |
+| `JUSTFIXIT_TRANSPORT` | `stdio` | `stdio` or `http`. `dist/http.js` forces `http`. |
+| `JUSTFIXIT_HOST` | `127.0.0.1` | HTTP bind address. Non-loopback needs TLS. |
+| `JUSTFIXIT_PORT` | `3001` | HTTP port (1–65535, digits only; anything else stops startup). |
+| `JUSTFIXIT_ENABLE_SESSIONS` | `true` | Stateful HTTP sessions (`true`/`1`/`false`/`0`). |
+| `JUSTFIXIT_TLS_CERT`, `JUSTFIXIT_TLS_KEY` | unset | Paths to PEM certificate and key for HTTPS. |
+| `JUSTFIXIT_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
+| `JUSTFIXIT_REQUEST_TIMEOUT_MS` | `30000` | Per-attempt timeout. |
+| `JUSTFIXIT_RATE_LIMIT` | `100` | Tool calls per minute per API key (sliding window). Note: the error text always says "Max 100 requests/minute". |
+| `JUSTFIXIT_MAX_RETRIES` | `3` | Extra attempts after the first (0–10). Invalid values fall back to 3 with a warning. |
+| `JUSTFIXIT_RETRY_BASE_DELAY_MS` | `1000` | Backoff base: `base × 2^attempt + jitter`. Retries only on 429, 5xx, network errors and timeouts. |
+| `JUSTFIXIT_CACHE_MAX_ENTRIES`, `JUSTFIXIT_CACHE_TTL_MS`, `JUSTFIXIT_QUEUE_MAX_SIZE` | 100, 300000, 50 | Parsed, but the cache and queue are not wired in yet (see [Status](#status-and-known-gaps)). |
+| `JUSTFIXIT_STRUCTURED_LOGS` | unset | `true` writes JSON log lines from the audit module (not wired yet). |
+| `SENTRY_DSN` | unset | Crash/error reporting to **your** Sentry project. Without it Sentry is never initialised. |
+| `JUSTFIXIT_SENTRY_ENABLED` | `true` | Set `false` to keep Sentry off even with a DSN. |
+| `SENTRY_RELEASE`, `NODE_ENV` | — | Sentry release and environment labels. |
+| `GCP_PROJECT_ID` | unset | Turns on OpenTelemetry export to Google Cloud Trace/Monitoring for that project. Without it OTel is off. |
+| `JUSTFIXIT_OTEL_ENABLED` | `true` | Set `false` to keep OTel off. |
+| `OTEL_SERVICE_NAME`, `OTEL_SERVICE_VERSION` | `mcp-server`, `0.1.0` | OTel resource labels. |
+
+No official DSN, project or key is built in. Never commit real values.
+
+## The six MCP tools
+
+Registered in `src/server.ts`; handlers in `src/tools/`.
+
+| Tool | Input (main fields) | API call |
+| --- | --- | --- |
+| `justfixit_diagnose` | `system_state`: `os`, `hardware`, `software[]`, `services[]`, `processes[]`, `errors[]`, `network`, `disk[]`, `symptoms[]` | `POST /api/v1/diagnose` |
+| `justfixit_get_fix` | `problem_id`, optional `system_profile {platform, arch}`, `tier_preference` (`vendor_only`, `community`, `experimental`) | `GET /api/v1/fix/{problem_id}` |
+| `justfixit_execute_fix` | `package_id`, `package_version` (safe characters only) | `POST /api/v1/fix/execute` after consent |
+| `justfixit_report_outcome` | `fix_id`, `outcome` (`success`, `failure`, `partial`, `rollback`), `health_delta`, optional `execution_id`, `problem_id`, `execution_time_seconds` | `POST /api/v1/outcome` |
+| `justfixit_search` | `query`, optional `platform`, `tier`, `min_score` (0–1), `limit` (≤ 100, default 10) | `GET /api/v1/search?…` |
+| `justfixit_get_system_health` | optional `metrics[]` | `GET /health` (not under `/api/v1`) |
+
+Every handler: checks the API key shape → checks the rate limit → validates
+input with zod → calls the API with `Authorization: Bearer <key>` →
+returns JSON text content, or `isError: true` with a message.
+
+### `justfixit_execute_fix`
+
+1. If the MCP client supports **elicitation**, the server shows the user a
+   confirmation form ("justfixit.AI wants to execute a repair on your system …
+   Do you approve this fix?") with a required `confirm_execution` checkbox.
+   Only an `accept` with `confirm_execution: true` continues.
+2. If the client cannot elicit, the legacy input `user_confirmed: true` is
+   required (`consent_method: "legacy_boolean"`).
+3. The request to the API carries `consent_method` and `consent_timestamp`.
+
+**Current incompatibility:** the Repair API requires a server-issued
+`confirmation_token` bound to the package and agent. This MCP handler neither
+accepts nor forwards that token, so the current API rejects its execution
+request with **403** even after MCP consent. The API endpoint itself returns
+approval, risk and an execution ID; it does not dispatch work to an agent or
+return a repair outcome. Remote MCP-to-agent execution is not implemented.
+
+The dialog's snapshot, signature and health-monitoring promises are therefore
+not established by this call. They belong to the separately invoked local-agent
+execution path (`justfixit-agent`). **TODO:** reconcile the client/API token
+contract and implement and verify any agent-dispatch flow before advertising
+remote execution.
+
+## How it talks to the rest of JustFixIt
+
+```text
+MCP client (Claude Desktop, IDE, your agent)
+      │  MCP over stdio or Streamable HTTP
+      ▼
+justfixit-mcp  ──HTTPS + Bearer jfx_… key──▶  Repair API (hosted, or yours on localhost)
+
+Separate local-agent execution: signed catalog → agent safety gates → repair
+(No implemented Repair API → local-agent dispatch in this flow.)
+```
+
+- **The hosted API is optional, but remote tools require some API.** The
+  server is a thin client. If `JUSTFIXIT_API_URL` points at nothing, every tool
+  returns a network error after retries. If the key is missing, every tool
+  returns an auth error immediately (no request is made).
+- **Offline behaviour:** there is none today beyond error messages. The
+  offline queue exists in `queue.ts` but is not connected.
+- **What leaves your machine:** exactly the tool arguments the MCP client
+  sends (for `diagnose`, the whole `system_state` it built), plus the API key.
+  The server does not add machine data. The agent's privacy filter (in
+  `justfixit-agent`) is not applied here, so an MCP client that sends raw
+  hostnames or paths sends them as-is. **TODO:** decide whether
+  `shared-types/src/collection-manifest.ts` should be enforced in this server.
+- **Self-hosting the API:** the API itself is not open source. The endpoint
+  list describes outgoing requests, not a complete or verified server contract;
+  the execution token mismatch above is unresolved. **TODO:** publish a
+  versioned OpenAPI contract and prove client/server compatibility.
+- **The agent has its own MCP server too.** `justfixit-agent` contains a
+  native Rust MCP server (`crates/justfixit-agent/src/mcp/`) with the same
+  tool names except `justfixit_health` instead of
+  `justfixit_get_system_health`. That native execution handler also forwards
+  an API approval request without the required `confirmation_token` (currently
+  403); it does not call the agent's gated executor. Native MCP diagnosis
+  forwards supplied system state without the typed privacy sanitizer. Neither
+  MCP adapter establishes local execution or anonymized/offline diagnosis.
+  Separately invoked local catalog/IPC or CLI execution has its own gates.
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## JFX in one page
+
+JFX is the fix format. A package is JSON with these required top-level keys
+(`packages/jfx-lang/src/schema/jfx-package.schema.json` in `justfixit-jfx`):
+
+| Key | Purpose |
+| --- | --- |
+| `jfx_version` | Language version, currently `"1.0"`. |
+| `package_id` | Reverse-DNS id, for example `com.generic.dns-cache.flush`. |
+| `version` | Package version (semver). |
+| `metadata` | Name, description, author, `platform` (`windows`/`macos`/`linux`), category, `risk_level`, time estimate, reboot flag, tags. |
+| `signatures` | `content_hash` (`sha256:` over the canonical package minus `signatures`) and, for official packages, an Ed25519 `platform` or `vendor` signature. |
+| `diagnostics` | `detection_rules` plus `applies_when` (`ALL`/`ANY`). |
+| `prerequisites` | Checks that must pass before running. |
+| `execution` | `steps[]` (and optional `pre_flight[]`), each `{ step, op, on_fail, timeout_seconds }`. |
+| `rollback` | Steps that undo the change. |
+| `verification` | `success_criteria` that prove it worked. |
+| `provenance` (optional) | Who or what produced it (`generated_by`: for community packages `"human"`). |
+
+Each `op` is one line from a fixed vocabulary of 50 operations, such as
+`FLUSH_DNS`, `RESTART_SERVICE 'name'`, `BACKUP_FILE '/path'`,
+`GET_OS_VERSION → $os_version`. `on_fail` is one of `CONTINUE`, `ROLLBACK`,
+`LOG_WARNING`, `ABORT`, `RETRY`. There is no free-form shell: system tools
+are limited to an allowlist (`sfc`, `dism`, `diskutil`, …) and sensitive paths
+are denied.
+
+A minimal read-only example lives in
+[docs/public/examples/preview.jfx.json](docs/public/examples/preview.jfx.json).
+
+## Writing and submitting a JFX fix
+
+Fixes are authored and checked with the toolkit in **`justfixit-jfx`**, not in
+this repository. The short path:
+
+1. Clone `justfixit-jfx` and follow its README (`pnpm install`, `pnpm build`).
+2. Copy `docs/public/examples/preview.jfx.json`, change `package_id`,
+   `metadata`, the steps, rollback and verification.
+3. Preview it with the CLI **always with `--dry-run`** (without the flag the
+   CLI really executes):
+   `pnpm --filter @justfixit/jfx-lang cli --dry-run my-fix.jfx.json`
+4. Open a pull request in `justfixit-jfx` with the package, what problem it
+   fixes, which OS you previewed it on and how rollback works. Do not sign it
+   with a key you call official, and do not invent signatures.
+5. Maintainers review it. Only they can sign a package with the official key.
+
+Full walkthrough: [docs/public/DEVELOP_JFX.md](docs/public/DEVELOP_JFX.md).
+
+## Signing and trust model
+
+- Official fix packages carry an **Ed25519** signature over the UTF-8 bytes
+  of their `content_hash` string. The hash is SHA-256 over the RFC 8785
+  (JCS) canonical JSON of the package without its `signatures` block.
+- The **local agent** decides what to trust: it compiles in the official
+  public key (`config/trust/jfx-production-public-key.hex` in
+  `justfixit-agent`) and refuses unsigned or tampered packages before they are
+  cached or executed. Forks can build an agent that trusts their own key.
+- **This MCP server holds no keys and verifies nothing.** It forwards the
+  request; trust is enforced where the code runs.
+- Your `jfx_…` API key is a credential. The server never logs it in full
+  (`maskApiKey` keeps the last four characters) and refuses API hosts outside
+  the allowlist so a misconfigured URL cannot leak it.
+
+Details: the `justfixit-jfx` and `justfixit-agent` READMEs and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#trust-boundaries).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) (short version) and
+[docs/public/CONTRIBUTING.md](docs/public/CONTRIBUTING.md) (full rules). In
+brief: open an issue first, keep each pull request to one change, add tests
+that need no network or paid account, update the package `CHANGELOG.md`, and
+never commit a key.
+
+## Security reporting
+
+Please do **not** open a public issue for a vulnerability. Use GitHub's
+private vulnerability reporting for this repository (Security tab → "Report a
+vulnerability") if it is enabled, or email contributors@justfixit.ai with
+"SECURITY" in the subject. Include the version or commit, steps to reproduce,
+and impact.
+
+**TODO (maintainers):** publish a dedicated security contact and a
+`SECURITY.md` with response times, and enable private vulnerability reporting
+on the GitHub repository.
+
+## Open source
+
+| Component | Path | License |
+| --- | --- | --- |
+| MCP server | `packages/mcp-server` | Apache-2.0 |
+| Shared types | `packages/shared-types` | Apache-2.0 |
+| Guides and examples | `docs/` | Apache-2.0 |
+
+Nothing else is included in this repository. The hosted Repair API and the
+maintainers' build and test infrastructure are not open source.
+
+## License
+
+- **Code:** Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+  Copyright 2026 JustFixIt.AI LLC.
+- **Fix catalog:** the official JFX fix catalog is published separately and is
+  planned to be licensed CC BY-SA 4.0. It is not part of this repository.
+- **Brand:** the JustFixIt name, logo and mascot artwork are reserved and are
+  not licensed under Apache-2.0; see [TRADEMARKS.md](TRADEMARKS.md).
+- **Third-party dependencies** keep their own licenses; see
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+  [sbom.cdx.json](sbom.cdx.json).
+
+Copyright 2026 JustFixIt.AI LLC.

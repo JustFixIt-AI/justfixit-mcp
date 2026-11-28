@@ -44,8 +44,23 @@ describe("justfixit_get_fix", () => {
     expect(recorder.calls).toHaveLength(1);
     const url = recorder.calls[0].url;
     expect(url).toContain("/api/v1/fix/prob_001");
+    expect(url).toContain("agent_id=local-agent");
     expect(recorder.calls[0].init.method).toBe("GET");
     expect(recorder.calls[0].init.body).toBeUndefined();
+  });
+
+  it("passes cloud-agent agent_id in cloud mode to match execute_fix", async () => {
+    const recorder = mockFetchWithRecorder();
+    recorder.setResponse(200, getFixApiResponse);
+
+    await handleGetFix(
+      { problem_id: "prob_001" },
+      testConfig({ mode: "cloud" }),
+      testRateLimiter(),
+      recorder.fetch,
+    );
+
+    expect(recorder.calls[0].url).toContain("agent_id=cloud-agent");
   });
 
   it("passes tier_preference and platform as query params", async () => {

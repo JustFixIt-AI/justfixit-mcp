@@ -145,6 +145,10 @@ export function createServer(
     {
       package_id: z.string().describe("The ID of the JFX package to execute."),
       package_version: z.string().describe("The version of the JFX package."),
+      confirmation_token: z
+        .string()
+        .optional()
+        .describe("Single-use server-issued confirmation token returned by justfixit_get_fix."),
     },
     async (params) => {
       // Build elicitation function that requests consent from the user

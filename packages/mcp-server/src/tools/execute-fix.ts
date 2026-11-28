@@ -49,6 +49,11 @@ export const ExecuteFixInputSchema = z.object({
     /^[a-zA-Z0-9._+-]+$/,
     "package_version must be a valid semver-like string",
   ),
+  /** Single-use confirmation token issued by GET /api/v1/fix/:problemId (#206). */
+  confirmation_token: z.string().min(1).max(256).regex(
+    /^[a-zA-Z0-9._-]+$/,
+    "confirmation_token must contain only safe token characters",
+  ).optional(),
   /** @deprecated Use MCP elicitation instead. Kept for backward compatibility with non-MCP callers. */
   user_confirmed: z.boolean().optional(),
 });
@@ -66,6 +71,10 @@ export const executeFixToolDefinition = {
     properties: {
       package_id: { type: "string" as const, description: "The ID of the JFX package to execute." },
       package_version: { type: "string" as const, description: "The version of the JFX package." },
+      confirmation_token: {
+        type: "string" as const,
+        description: "Single-use confirmation token returned by justfixit_get_fix for this package.",
+      },
     },
     required: ["package_id", "package_version"],
   },
@@ -224,6 +233,7 @@ export async function handleExecuteFix(
           version: parsed.data.package_version,
           user_confirmed: true,
           agent_id: config.mode === "local" ? "local-agent" : "cloud-agent",
+          ...(parsed.data.confirmation_token ? { confirmation_token: parsed.data.confirmation_token } : {}),
           consent_method: consentMethod,
           consent_timestamp: new Date().toISOString(),
         }),

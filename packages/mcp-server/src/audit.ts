@@ -88,6 +88,9 @@ export function sanitizeInput(input: unknown): Record<string, unknown> {
     if (key === "system_state") {
       // Don't log full system state — just note it was present
       sanitized[key] = "[system_state provided]";
+    } else if (key === "confirmation_token") {
+      // Never log live single-use confirmation tokens
+      sanitized[key] = "[redacted]";
     } else {
       sanitized[key] = value;
     }

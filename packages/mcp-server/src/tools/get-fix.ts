@@ -104,8 +104,10 @@ export async function handleGetFix(
   }
 
   try {
-    // Build query parameters for optional filters
+    // Build query parameters for optional filters and bind the server-issued
+    // confirmation_token to the same agent_id that execute_fix submits (#206).
     const params = new URLSearchParams();
+    params.set("agent_id", config.mode === "local" ? "local-agent" : "cloud-agent");
     if (parsed.data.system_profile?.platform) params.set("platform", parsed.data.system_profile.platform);
     if (parsed.data.tier_preference) params.set("tier", parsed.data.tier_preference);
     const queryString = params.toString();

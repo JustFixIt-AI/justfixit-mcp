@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { startHttpServer, validateTlsRequirement, type HttpServerHandle } from "../src/server.js";
 import { loadConfig, isLoopbackAddress } from "../src/config.js";
 import { testConfig } from "./helpers.js";
@@ -217,9 +217,24 @@ describe("startHttpServer with TLS", () => {
   function generateSelfSignedCert(dir: string): { certPath: string; keyPath: string } {
     const certPath = join(dir, "cert.pem");
     const keyPath = join(dir, "key.pem");
-    execSync(
-      `openssl req -x509 -newkey rsa:2048 -keyout "${keyPath}" -out "${certPath}" ` +
-      `-days 1 -nodes -subj "/CN=localhost" 2>/dev/null`,
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-keyout",
+        keyPath,
+        "-out",
+        certPath,
+        "-days",
+        "1",
+        "-nodes",
+        "-subj",
+        "/CN=localhost",
+      ],
+      { stdio: "ignore" },
     );
     return { certPath, keyPath };
   }

@@ -2,7 +2,7 @@
 
 This document explains how `justfixit-mcp` is built, how a request flows
 through it, and where it sits in the wider JustFixIt system. Every statement
-is taken from the code in this repository at export commit `fcce2424a6cc`;
+is taken from the code in this repository at export commit `0da213fca6c6`;
 places the code cannot confirm are marked **TODO**.
 
 ## 1. Where this server sits
@@ -139,23 +139,23 @@ sequenceDiagram
   M->>API: POST /api/v1/diagnose
   API-->>C: problems[] with problem_id, confidence
   C->>M: justfixit_get_fix {problem_id}
-  M->>API: GET /api/v1/fix/{problem_id}
-  API-->>C: JFX package summary, risk, success rate, alternatives
-  C->>M: justfixit_execute_fix {package_id, package_version}
+  M->>API: GET /api/v1/fix/{problem_id}?agent_id=...
+  API-->>C: JFX package summary, risk, success rate, confirmation_token, alternatives
+  C->>M: justfixit_execute_fix {package_id, package_version, confirmation_token}
   M->>C: elicitInput (confirmation form)
   C->>U: "Do you approve this fix?"
   U-->>C: accept + confirm_execution=true
   C-->>M: ElicitResult accept
-  M->>API: POST /api/v1/fix/execute {user_confirmed, consent_method, consent_timestamp, agent_id}
-  API-->>M: 403 FIX_INVALID_CONFIRMATION (missing confirmation_token)
-  M-->>C: error; no agent dispatch or repair
+  M->>API: POST /api/v1/fix/execute {user_confirmed, consent_method, consent_timestamp, confirmation_token, agent_id}
+  API-->>M: approval + execution_id (no remote agent dispatch yet)
+  M-->>C: approval JSON; repair still requires local agent execution
 ```
 
 `justfixit_report_outcome` can separately submit a caller-provided outcome to
 `POST /api/v1/outcome`; it is not proof that this execution request ran. A
 local agent may independently execute a verified catalog package through its
-own gates. **TODO:** reconcile the token contract and implement and verify
-any remote dispatch/outcome association before documenting a successful flow.
+own gates. **TODO:** implement and verify an end-to-end remote agent dispatch
+and outcome association flow before advertising remote execution.
 
 ```text
 Separate local path: signed catalog → agent verification/consent/backup → repair

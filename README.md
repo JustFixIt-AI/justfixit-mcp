@@ -6,7 +6,7 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `fcce2424a6cc`. Repository
+> JustFixIt source, exported from source commit `0da213fca6c6`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See
@@ -20,6 +20,8 @@ before you point it at anything.
 ## Contents
 
 - [What JustFixIt is](#what-justfixit-is)
+- [How to download and use](#how-to-download-and-use)
+- [How you can help](#how-you-can-help)
 - [What this repository is](#what-this-repository-is)
 - [Who it is for](#who-it-is-for)
 - [Status and known gaps](#status-and-known-gaps)
@@ -36,20 +38,21 @@ before you point it at anything.
 - [Signing and trust model](#signing-and-trust-model)
 - [Contributing](#contributing)
 - [Security reporting](#security-reporting)
+- [Which licenses you submit under](#which-licenses-you-submit-under)
 - [Open source](#open-source)
 - [License](#license)
 
 ## What JustFixIt is
 
-JustFixIt diagnoses and repairs problems on Windows, macOS and Linux computers
-(and, today, Minecraft installs in particular). It is split into three public
-source repositories plus a hosted service:
+JustFixIt diagnoses and repairs problems on **Windows 10/11 (primary), macOS,
+and Linux**. It is split into three public GitHub repositories plus a hosted
+service:
 
 | Piece | Repository | What it does |
 | --- | --- | --- |
-| Local agent and desktop app | `justfixit-agent` | Rust engine that scans the machine, picks a fix, checks its signature, takes a backup, runs it and can roll it back. Ships with a Tauri desktop app. |
-| JFX language toolkit | `justfixit-jfx` | TypeScript parser, validator, dry-run planner and signing helpers for **JFX**, the JSON format every fix is written in. |
-| MCP server (this repo) | `justfixit-mcp` | Exposes JustFixIt to AI assistants over MCP. |
+| Local agent and desktop app | [`JustFixIt-AI/justfixit-agent`](https://github.com/JustFixIt-AI/justfixit-agent) | Rust engine that scans the machine, picks a signed JFX fix first, verifies its signature, backs up, runs pure-Rust native actions, and rolls back on failure. |
+| JFX language toolkit | [`JustFixIt-AI/justfixit-jfx`](https://github.com/JustFixIt-AI/justfixit-jfx) | TypeScript parser, validator, `--dry-run` planner and signing helpers for **JFX**, the JSON format every fix is written in. |
+| MCP server (this repo) | [`JustFixIt-AI/justfixit-mcp`](https://github.com/JustFixIt-AI/justfixit-mcp) | Exposes JustFixIt to AI assistants over MCP with strict zod schemas, SSRF protection, and `confirmation_token` consent gating. |
 | Hosted Repair API | not open source | The maintainers' hosted service (`api.justfixit.ai`): diagnosis, fix search, fix delivery and outcome collection. |
 
 A "fix" is a **JFX package**: a JSON document that lists, step by step, a
@@ -57,6 +60,27 @@ small set of allowed operations (`FLUSH_DNS`, `RESTART_SERVICE`,
 `BACKUP_FILE`, …), how to tell whether the fix applies, how to undo it and how
 to check that it worked. Official packages are signed with an Ed25519 key, and
 the local agent refuses to run a package whose signature it cannot verify.
+
+## How to download and use
+
+```bash
+git clone https://github.com/JustFixIt-AI/justfixit-mcp.git
+cd justfixit-mcp
+corepack enable
+pnpm install --frozen-lockfile
+pnpm build
+pnpm test
+```
+
+## How you can help
+
+1. **Test MCP clients** (Claude Desktop, Cursor, custom MCP hosts) against stdio
+   and Streamable HTTP transports and file GitHub Issues for edge cases.
+2. **Submit JFX fix packages** to
+   [`JustFixIt-AI/justfixit-jfx`](https://github.com/JustFixIt-AI/justfixit-jfx)
+   (see [Writing and submitting a JFX fix](#writing-and-submitting-a-jfx-fix)).
+3. **Harden schemas, rate limits, redaction, and transport tests** in `packages/mcp-server`.
+4. **Report security issues privately** via `SECURITY.md` or GitHub Private Vulnerability Reporting.
 
 ## What this repository is
 
@@ -328,7 +352,7 @@ Registered in `src/server.ts`; handlers in `src/tools/`.
 | --- | --- | --- |
 | `justfixit_diagnose` | `system_state`: `os`, `hardware`, `software[]`, `services[]`, `processes[]`, `errors[]`, `network`, `disk[]`, `symptoms[]` | `POST /api/v1/diagnose` |
 | `justfixit_get_fix` | `problem_id`, optional `system_profile {platform, arch}`, `tier_preference` (`vendor_only`, `community`, `experimental`) | `GET /api/v1/fix/{problem_id}` |
-| `justfixit_execute_fix` | `package_id`, `package_version` (safe characters only) | `POST /api/v1/fix/execute` after consent |
+| `justfixit_execute_fix` | `package_id`, `package_version` (safe characters only), optional `confirmation_token` (from `justfixit_get_fix`) | `POST /api/v1/fix/execute` after consent |
 | `justfixit_report_outcome` | `fix_id`, `outcome` (`success`, `failure`, `partial`, `rollback`), `health_delta`, optional `execution_id`, `problem_id`, `execution_time_seconds` | `POST /api/v1/outcome` |
 | `justfixit_search` | `query`, optional `platform`, `tier`, `min_score` (0–1), `limit` (≤ 100, default 10) | `GET /api/v1/search?…` |
 | `justfixit_get_system_health` | optional `metrics[]` | `GET /health` (not under `/api/v1`) |
@@ -345,20 +369,20 @@ returns JSON text content, or `isError: true` with a message.
    Only an `accept` with `confirm_execution: true` continues.
 2. If the client cannot elicit, the legacy input `user_confirmed: true` is
    required (`consent_method: "legacy_boolean"`).
-3. The request to the API carries `consent_method` and `consent_timestamp`.
+3. The request to the API carries `confirmation_token` (obtained from
+   `justfixit_get_fix` with the matching `agent_id`), `consent_method`, and
+   `consent_timestamp`.
 
-**Current incompatibility:** the Repair API requires a server-issued
-`confirmation_token` bound to the package and agent. This MCP handler neither
-accepts nor forwards that token, so the current API rejects its execution
-request with **403** even after MCP consent. The API endpoint itself returns
-approval, risk and an execution ID; it does not dispatch work to an agent or
-return a repair outcome. Remote MCP-to-agent execution is not implemented.
+**Remote dispatch boundary:** `POST /api/v1/fix/execute` validates the
+`confirmation_token`, user consent, and risk metadata and returns approval and
+an execution ID; it does **not** dispatch work directly to a local agent or
+return a completed repair outcome. Remote MCP-to-agent execution is not yet
+implemented.
 
-The dialog's snapshot, signature and health-monitoring promises are therefore
-not established by this call. They belong to the separately invoked local-agent
-execution path (`justfixit-agent`). **TODO:** reconcile the client/API token
-contract and implement and verify any agent-dispatch flow before advertising
-remote execution.
+The dialog's snapshot, signature and health-monitoring promises therefore
+belong to the separately invoked local-agent execution path (`justfixit-agent`).
+**TODO:** implement and verify an end-to-end agent-dispatch flow before
+advertising remote execution.
 
 ## How it talks to the rest of JustFixIt
 
@@ -385,15 +409,15 @@ Separate local-agent execution: signed catalog → agent safety gates → repair
   hostnames or paths sends them as-is. **TODO:** decide whether
   `shared-types/src/collection-manifest.ts` should be enforced in this server.
 - **Self-hosting the API:** the API itself is not open source. The endpoint
-  list describes outgoing requests, not a complete or verified server contract;
-  the execution token mismatch above is unresolved. **TODO:** publish a
-  versioned OpenAPI contract and prove client/server compatibility.
+  list describes outgoing requests, not a complete or verified server contract.
+  **TODO:** publish a versioned OpenAPI contract and prove client/server
+  compatibility.
 - **The agent has its own MCP server too.** `justfixit-agent` contains a
   native Rust MCP server (`crates/justfixit-agent/src/mcp/`) with the same
   tool names except `justfixit_health` instead of
-  `justfixit_get_system_health`. That native execution handler also forwards
-  an API approval request without the required `confirmation_token` (currently
-  403); it does not call the agent's gated executor. Native MCP diagnosis
+  `justfixit_get_system_health`. That native execution handler still forwards
+  an API approval request without `confirmation_token` (currently 403); it does
+  not call the agent's gated executor. Native MCP diagnosis
   forwards supplied system state without the typed privacy sanitizer. Neither
   MCP adapter establishes local execution or anonymized/offline diagnosis.
   Separately invoked local catalog/IPC or CLI execution has its own gates.
@@ -475,15 +499,24 @@ never commit a key.
 
 ## Security reporting
 
-Please do **not** open a public issue for a vulnerability. Use GitHub's
-private vulnerability reporting for this repository (Security tab → "Report a
-vulnerability") if it is enabled, or email contributors@justfixit.ai with
-"SECURITY" in the subject. Include the version or commit, steps to reproduce,
-and impact.
+Please do **not** open a public GitHub issue for a security vulnerability.
+Follow [SECURITY.md](https://github.com/JustFixIt-AI/.github/blob/main/SECURITY.md):
+use GitHub's Private Vulnerability Reporting (**Security** tab → **Report a
+vulnerability**) or email `security@justfixit.ai`. Include the version or
+commit, steps to reproduce, and impact.
 
-**TODO (maintainers):** publish a dedicated security contact and a
-`SECURITY.md` with response times, and enable private vulnerability reporting
-on the GitHub repository.
+## Which licenses you submit under
+
+Every pull request must include a
+[Developer Certificate of Origin (DCO 1.1)](https://developercertificate.org/)
+`Signed-off-by:` trailer (`git commit -s`). **No Contributor License Agreement
+(CLA) is required.**
+
+| What you contribute | License you submit under | Notes |
+| --- | --- | --- |
+| MCP server source code (`packages/*`), schemas, docs, and tests in this repo | **Apache License 2.0** | See [LICENSE](LICENSE) and [NOTICE](NOTICE). |
+| Community JFX fix packages submitted for the published fix catalog | **CC BY-SA 4.0** | Submitted unsigned via PR to [`JustFixIt-AI/justfixit-jfx`](https://github.com/JustFixIt-AI/justfixit-jfx); maintainers review, test, and sign with the official Ed25519 key. |
+| Brand names, logos, and mascot artwork | **Reserved** ([TRADEMARKS.md](TRADEMARKS.md)) | Not licensed under Apache-2.0; forks must replace brand assets. |
 
 ## Open source
 
@@ -500,8 +533,8 @@ maintainers' build and test infrastructure are not open source.
 
 - **Code:** Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
   Copyright 2026 JustFixIt.AI LLC.
-- **Fix catalog:** the official JFX fix catalog is published separately and is
-  planned to be licensed CC BY-SA 4.0. It is not part of this repository.
+- **Fix catalog:** the official JFX fix catalog is published separately under
+  **CC BY-SA 4.0**. It is not part of this repository.
 - **Brand:** the JustFixIt name, logo and mascot artwork are reserved and are
   not licensed under Apache-2.0; see [TRADEMARKS.md](TRADEMARKS.md).
 - **Third-party dependencies** keep their own licenses; see

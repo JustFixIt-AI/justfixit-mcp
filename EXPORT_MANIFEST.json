@@ -3,9 +3,9 @@
  "inventory_stage": "source",
  "target": "mcp",
  "github_repo": "JustFixIt-AI/justfixit-mcp",
- "source_commit": "4f9b421391d33fb8cbfa4d9f3dab5d77af8d2dab",
+ "source_commit": "49867dd6a4236d7c667a8c25fa3a94eb65b9c705",
  "exporter": {
-  "commit": "4f9b421391d33fb8cbfa4d9f3dab5d77af8d2dab",
+  "commit": "49867dd6a4236d7c667a8c25fa3a94eb65b9c705",
   "dirty": false,
   "inputs_sha256": {
    "allow-refs.json": "925d3542d7f0e93355fb005d0e1d92c739f39dce6f1b31fa0361bfa867c1b533",
@@ -57,9 +57,9 @@
   "CONTRIBUTING.md": "682182811aabc60197e427cd3174d779d40fdfea6c20b784606ee7a9f405dfa5",
   "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "NOTICE": "25139c8090eeda73ff35108ba55cf10d81c762d199b54c32f708dd9a49836cb5",
-  "README.md": "f99d36d496ce23a50d01f536888466c5ad94ded0f39f5750e212bf0f2a9a3177",
+  "README.md": "d69c28cedb35208decb50f425c4a7d0f1a92ac880e41476a019ceadb58a9147d",
   "TRADEMARKS.md": "fc5856ce1cba5c06e8a6871a745cafe902f2f692f2074ecdd485af19a2e28522",
-  "docs/ARCHITECTURE.md": "ff432f3c4520f5361fe2f24d0260d75d483a721f54124a0f6e54674ebad5fd2a",
+  "docs/ARCHITECTURE.md": "71dfa7af7803627cf94da30e48a32269f880b3cba7bb80f59c0acd6c917fa33c",
   "docs/public/CONTRIBUTING.md": "2fdf2f1a8135ebae282bb85d62ae8515f17321afbed12a8de09b728cc4dbadf5",
   "docs/public/DEVELOP_JFX.md": "4e5b989ce24caf3b3602a23cb9128c59b5a04eb1106670aa769690ff1c10c304",
   "docs/public/INSTALL.md": "2e8ffde5604c33217964e041b016e136c4eedfef4c40dfc59f5c3ea64b9d24ce",

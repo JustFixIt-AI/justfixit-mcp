@@ -13,12 +13,21 @@ import { withToolSpan } from "../tool-metrics.js";
 // ─── Zod schemas ─────────────────────────────────────────────────
 
 export const GetFixInputSchema = z.object({
-  // SECURITY: Restrict to alphanumeric + dots + hyphens to prevent URL path
-  // traversal (CWE-22). problem_id is interpolated into the API URL path.
-  problem_id: z.string().min(1, "problem_id is required").regex(
-    /^[a-zA-Z0-9._/-]+$/,
-    "problem_id must contain only alphanumeric characters, dots, hyphens, slashes, and underscores",
-  ),
+  // SECURITY: Restrict to safe single-segment identifiers without '/' or '..'
+  // to prevent URL path traversal (CWE-22). problem_id is interpolated into the
+  // API URL path and URL-encoded via encodeURIComponent.
+  problem_id: z
+    .string()
+    .min(1, "problem_id is required")
+    .max(200, "problem_id must be 200 characters or fewer")
+    .regex(
+      /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/,
+      "problem_id must start with an alphanumeric character and contain only alphanumeric characters, dots, hyphens, and underscores",
+    )
+    .refine(
+      (value) => !value.includes(".."),
+      "problem_id must not contain '..'",
+    ),
   // SECURITY: Restrict system_profile fields to safe characters — these are
   // interpolated into URL query parameters sent to the Repair API.
   system_profile: z
@@ -111,9 +120,10 @@ export async function handleGetFix(
     if (parsed.data.system_profile?.platform) params.set("platform", parsed.data.system_profile.platform);
     if (parsed.data.tier_preference) params.set("tier", parsed.data.tier_preference);
     const queryString = params.toString();
+    const encodedProblemId = encodeURIComponent(parsed.data.problem_id);
     const url = queryString
-      ? `${config.apiUrl}/api/v1/fix/${parsed.data.problem_id}?${queryString}`
-      : `${config.apiUrl}/api/v1/fix/${parsed.data.problem_id}`;
+      ? `${config.apiUrl}/api/v1/fix/${encodedProblemId}?${queryString}`
+      : `${config.apiUrl}/api/v1/fix/${encodedProblemId}`;
 
     const response = await fetchWithRetry(
       url,

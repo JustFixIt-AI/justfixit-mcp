@@ -12,7 +12,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { startHttpServer, validateTlsRequirement, type HttpServerHandle } from "../src/server.js";
@@ -256,11 +256,8 @@ describe("startHttpServer with TLS", () => {
     const addr = handle.httpServer.address() as AddressInfo;
     expect(addr.port).toBeGreaterThan(0);
 
-    // Fetch over HTTPS with self-signed cert (disable cert verification for test)
-    const res = await fetch(`https://127.0.0.1:${addr.port}/health`, {
-      // Node.js 22+ supports this option in fetch
-      ...(({ dispatcher: undefined }) as any),
-    }).catch(() => null);
+    // Fetch over HTTPS with self-signed cert (rejection is expected for an untrusted self-signed cert)
+    const res = await fetch(`https://127.0.0.1:${addr.port}/health`).catch(() => null);
 
     // If fetch rejects due to self-signed cert, that's expected —
     // the point is the server started and is listening on HTTPS

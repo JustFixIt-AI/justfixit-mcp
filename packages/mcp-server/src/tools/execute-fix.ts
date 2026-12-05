@@ -49,8 +49,8 @@ export const ExecuteFixInputSchema = z.object({
     /^[a-zA-Z0-9._+-]+$/,
     "package_version must be a valid semver-like string",
   ),
-  /** Single-use confirmation token issued by GET /api/v1/fix/:problemId (#206). */
-  confirmation_token: z.string().min(1).max(256).regex(
+  /** Single-use stateless HMAC confirmation token issued by GET /api/v1/fix/:problemId (#206). */
+  confirmation_token: z.string().min(1).max(4096).regex(
     /^[a-zA-Z0-9._-]+$/,
     "confirmation_token must contain only safe token characters",
   ).optional(),

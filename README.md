@@ -6,7 +6,7 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `0da213fca6c6`. Repository
+> JustFixIt source, exported from source commit `7566fd562d39`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See
@@ -45,15 +45,18 @@ before you point it at anything.
 ## What JustFixIt is
 
 JustFixIt diagnoses and repairs problems on **Windows 10/11 (primary), macOS,
-and Linux**. It is split into three public GitHub repositories plus a hosted
-service:
+and Linux**. Four public Apache-2.0 GitHub repositories plus an optional managed
+cloud service:
 
 | Piece | Repository | What it does |
 | --- | --- | --- |
 | Local agent and desktop app | [`JustFixIt-AI/justfixit-agent`](https://github.com/JustFixIt-AI/justfixit-agent) | Rust engine that scans the machine, picks a signed JFX fix first, verifies its signature, backs up, runs pure-Rust native actions, and rolls back on failure. |
 | JFX language toolkit | [`JustFixIt-AI/justfixit-jfx`](https://github.com/JustFixIt-AI/justfixit-jfx) | TypeScript parser, validator, `--dry-run` planner and signing helpers for **JFX**, the JSON format every fix is written in. |
 | MCP server (this repo) | [`JustFixIt-AI/justfixit-mcp`](https://github.com/JustFixIt-AI/justfixit-mcp) | Exposes JustFixIt to AI assistants over MCP with strict zod schemas, SSRF protection, and `confirmation_token` consent gating. |
-| Hosted Repair API | not open source | The maintainers' hosted service (`api.justfixit.ai`): diagnosis, fix search, fix delivery and outcome collection. |
+| Self-hostable Cloud CE & SDKs | [`JustFixIt-AI/justfixit-cloud-ce`](https://github.com/JustFixIt-AI/justfixit-cloud-ce) | Single-tenant Apache-2.0 `/api/v1/*` server (Docker & BYO-GCP Free Tier), BYO Ed25519 signing tools, and JS/TS & Python SDKs. |
+| Managed Repair API & Console | not open source | Optional commercial cloud (`api.justfixit.ai`, `console.justfixit.ai`, `justfixit.ai/downloads`). |
+
+![JustFixIt.AI Open-Core Ecosystem Architecture](docs/public/images/justfixit-ecosystem-architecture.jpg)
 
 A "fix" is a **JFX package**: a JSON document that lists, step by step, a
 small set of allowed operations (`FLUSH_DNS`, `RESTART_SERVICE`,
@@ -198,7 +201,7 @@ justfixit-mcp/
 ├── tsconfig.base.json        shared TypeScript compiler settings (ES2022, ESNext)
 ├── docs/
 │   ├── ARCHITECTURE.md       how the server is put together (start here for code)
-│   └── public/               project-wide guides shared by all three repos
+│   └── public/               project-wide guides shared by all four repos
 │       ├── README.md         guide hub, keys you might need
 │       ├── SETUP.md          build-from-source guide (all components)
 │       ├── INSTALL.md        installer status
@@ -229,9 +232,9 @@ justfixit-mcp/
             └── collection-manifest.ts  which system fields may leave the machine
 ```
 
-`docs/public/` is shared across the three repositories, so a few of its
-commands refer to packages that live in `justfixit-jfx` or `justfixit-agent`
-(for example `@justfixit/jfx-lang`). In this repository use the commands in
+`docs/public/` is shared across the four repositories, so a few of its
+commands refer to packages that live in `justfixit-jfx`, `justfixit-agent`,
+or `justfixit-cloud-ce` (for example `@justfixit/jfx-lang`). In this repository use the commands in
 [Build and test](#build-and-test).
 
 ## Build and test
@@ -262,10 +265,13 @@ flag; it is test data.
 
 ## Running the server
 
-### stdio (for desktop MCP clients)
+### stdio (for Claude Desktop, Claude Code, Cursor, and IDE MCP clients)
 
-The MCP client starts the server as a subprocess and talks over stdin/stdout.
-Example client entry (Claude Desktop style `mcpServers` block):
+Start a local [`justfixit-cloud-ce`](https://github.com/JustFixIt-AI/justfixit-cloud-ce)
+server on `http://localhost:8080` first (using a `jfx_`-prefixed key such as
+`CLOUD_CE_API_KEY=jfx_local_ce_key`), or point at your own Repair API.
+
+**Claude Desktop** (`claude_desktop_config.json`) / **Cursor** (`.cursor/mcp.json`):
 
 ```json
 {
@@ -275,11 +281,20 @@ Example client entry (Claude Desktop style `mcpServers` block):
       "args": ["/absolute/path/to/justfixit-mcp/packages/mcp-server/dist/server.js"],
       "env": {
         "JUSTFIXIT_API_URL": "http://localhost:8080",
-        "JUSTFIXIT_API_KEY": "jfx_your_key_here"
+        "JUSTFIXIT_API_KEY": "jfx_local_ce_key"
       }
     }
   }
 }
+```
+
+**Claude Code CLI:**
+
+```bash
+claude mcp add justfixit \
+  -e JUSTFIXIT_API_URL=http://localhost:8080 \
+  -e JUSTFIXIT_API_KEY=jfx_local_ce_key \
+  -- node /absolute/path/to/justfixit-mcp/packages/mcp-server/dist/server.js
 ```
 
 Log lines go to stderr (`[justfixit] MCP server started (transport=stdio, …)`),
@@ -408,10 +423,11 @@ Separate local-agent execution: signed catalog → agent safety gates → repair
   `justfixit-agent`) is not applied here, so an MCP client that sends raw
   hostnames or paths sends them as-is. **TODO:** decide whether
   `shared-types/src/collection-manifest.ts` should be enforced in this server.
-- **Self-hosting the API:** the API itself is not open source. The endpoint
-  list describes outgoing requests, not a complete or verified server contract.
-  **TODO:** publish a versioned OpenAPI contract and prove client/server
-  compatibility.
+- **Self-hosting the API:** use the Apache-2.0
+  [`JustFixIt-AI/justfixit-cloud-ce`](https://github.com/JustFixIt-AI/justfixit-cloud-ce)
+  Community Edition server (`packages/cloud-ce`, Docker Compose & BYO-GCP Cloud Run starter)
+  for single-tenant self-hosting against the `/api/v1/*` contract. The commercial multi-tenant
+  managed cloud (`api.justfixit.ai`) remains closed source.
 - **The agent has its own MCP server too.** `justfixit-agent` contains a
   native Rust MCP server (`crates/justfixit-agent/src/mcp/`) with the same
   tool names except `justfixit_health` instead of

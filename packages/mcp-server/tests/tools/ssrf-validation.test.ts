@@ -180,13 +180,16 @@ describe("diagnose SSRF prevention", () => {
 // ── get-fix: path traversal prevention ───────────────────────────
 
 describe("get-fix path traversal prevention", () => {
-  it("rejects problem_id with path traversal", () => {
-    const result = GetFixInputSchema.safeParse({ problem_id: "../../etc/passwd" });
-    // dots and slashes are allowed but the regex prevents other dangerous chars
-    expect(result.success).toBe(true); // dots/slashes are in the allowed set
+  it("rejects problem_id with path traversal and slashes", () => {
+    for (const bad of ["../../etc/passwd", "../billing", "foo/../../outcomes", "a/b", ".", "..", "id; curl evil.com"]) {
+      const result = GetFixInputSchema.safeParse({ problem_id: bad });
+      expect(result.success, `expected '${bad}' to be rejected`).toBe(false);
+    }
 
-    const result2 = GetFixInputSchema.safeParse({ problem_id: "id; curl evil.com" });
-    expect(result2.success).toBe(false);
+    for (const good of ["PROB-001", "com.microsoft.spooler_fix-1"]) {
+      const result = GetFixInputSchema.safeParse({ problem_id: good });
+      expect(result.success, `expected '${good}' to be accepted`).toBe(true);
+    }
   });
 
   it("rejects system_profile.platform with special chars", () => {

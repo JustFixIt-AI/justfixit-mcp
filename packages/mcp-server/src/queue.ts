@@ -84,18 +84,15 @@ export class OfflineQueue {
         continue;
       }
 
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
         const response = await fetchFn(item.url, {
           method: item.method,
           headers: item.headers,
           body: item.body,
           signal: controller.signal,
         });
-
-        clearTimeout(timeout);
 
         if (response.ok || (response.status >= 400 && response.status < 500)) {
           // Success or non-retryable client error — remove from queue
@@ -109,6 +106,8 @@ export class OfflineQueue {
         // Network error — keep in queue
         remaining.push(item);
         results.failed++;
+      } finally {
+        clearTimeout(timeout);
       }
     }
 

@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf dist",
-    "lint": "eslint src/ tests/ --max-warnings 11"
+    "lint": "eslint src/ tests/ --max-warnings 0"
   },
   "dependencies": {
     "@google-cloud/opentelemetry-cloud-monitoring-exporter": "^0.21.0",

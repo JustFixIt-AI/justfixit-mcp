@@ -1,0 +1,4651 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "serialNumber": "urn:uuid:92f3ba16-e8e6-4887-bfda-a3ec8058d1db",
+ "metadata": {
+  "timestamp": "2026-12-05T05:40:52Z",
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "name": "justfixit oss-export notices.py"
+    }
+   ]
+  },
+  "component": {
+   "type": "application",
+   "name": "justfixit-mcp",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "justfixit:source_commit",
+     "value": "7566fd562d3969eef6df083022b5a21d291daa51"
+    }
+   ]
+  }
+ },
+ "components": [
+  {
+   "type": "library",
+   "name": "@fastify/otel",
+   "version": "0.17.1",
+   "purl": "pkg:npm/%40fastify/otel@0.17.1",
+   "bom-ref": "pkg:npm/%40fastify/otel@0.17.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@google-cloud/opentelemetry-cloud-monitoring-exporter",
+   "version": "0.21.0",
+   "purl": "pkg:npm/%40google-cloud/opentelemetry-cloud-monitoring-exporter@0.21.0",
+   "bom-ref": "pkg:npm/%40google-cloud/opentelemetry-cloud-monitoring-exporter@0.21.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@google-cloud/opentelemetry-cloud-trace-exporter",
+   "version": "3.0.0",
+   "purl": "pkg:npm/%40google-cloud/opentelemetry-cloud-trace-exporter@3.0.0",
+   "bom-ref": "pkg:npm/%40google-cloud/opentelemetry-cloud-trace-exporter@3.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@google-cloud/opentelemetry-resource-util",
+   "version": "3.0.0",
+   "purl": "pkg:npm/%40google-cloud/opentelemetry-resource-util@3.0.0",
+   "bom-ref": "pkg:npm/%40google-cloud/opentelemetry-resource-util@3.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@google-cloud/precise-date",
+   "version": "4.0.0",
+   "purl": "pkg:npm/%40google-cloud/precise-date@4.0.0",
+   "bom-ref": "pkg:npm/%40google-cloud/precise-date@4.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@grpc/grpc-js",
+   "version": "1.14.3",
+   "purl": "pkg:npm/%40grpc/grpc-js@1.14.3",
+   "bom-ref": "pkg:npm/%40grpc/grpc-js@1.14.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@grpc/proto-loader",
+   "version": "0.8.0",
+   "purl": "pkg:npm/%40grpc/proto-loader@0.8.0",
+   "bom-ref": "pkg:npm/%40grpc/proto-loader@0.8.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@hono/node-server",
+   "version": "1.19.11",
+   "purl": "pkg:npm/%40hono/node-server@1.19.11",
+   "bom-ref": "pkg:npm/%40hono/node-server@1.19.11",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@jridgewell/sourcemap-codec",
+   "version": "1.5.5",
+   "purl": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5",
+   "bom-ref": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@js-sdsl/ordered-map",
+   "version": "4.4.2",
+   "purl": "pkg:npm/%40js-sdsl/ordered-map@4.4.2",
+   "bom-ref": "pkg:npm/%40js-sdsl/ordered-map@4.4.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@modelcontextprotocol/sdk",
+   "version": "1.27.1",
+   "purl": "pkg:npm/%40modelcontextprotocol/sdk@1.27.1",
+   "bom-ref": "pkg:npm/%40modelcontextprotocol/sdk@1.27.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api",
+   "version": "1.9.0",
+   "purl": "pkg:npm/%40opentelemetry/api@1.9.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/api@1.9.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api",
+   "version": "1.9.1",
+   "purl": "pkg:npm/%40opentelemetry/api@1.9.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/api@1.9.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api-logs",
+   "version": "0.207.0",
+   "purl": "pkg:npm/%40opentelemetry/api-logs@0.207.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/api-logs@0.207.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api-logs",
+   "version": "0.212.0",
+   "purl": "pkg:npm/%40opentelemetry/api-logs@0.212.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/api-logs@0.212.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api-logs",
+   "version": "0.213.0",
+   "purl": "pkg:npm/%40opentelemetry/api-logs@0.213.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/api-logs@0.213.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/api-logs",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/api-logs@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/api-logs@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/auto-instrumentations-node",
+   "version": "0.76.0",
+   "purl": "pkg:npm/%40opentelemetry/auto-instrumentations-node@0.76.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/auto-instrumentations-node@0.76.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/configuration",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/configuration@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/configuration@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/context-async-hooks",
+   "version": "2.6.0",
+   "purl": "pkg:npm/%40opentelemetry/context-async-hooks@2.6.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/context-async-hooks@2.6.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/context-async-hooks",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/context-async-hooks@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/context-async-hooks@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/core",
+   "version": "2.6.0",
+   "purl": "pkg:npm/%40opentelemetry/core@2.6.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/core@2.6.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/core",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/core@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/core@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-logs-otlp-grpc",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-logs-otlp-grpc@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-logs-otlp-grpc@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-logs-otlp-http",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-logs-otlp-http@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-logs-otlp-http@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-logs-otlp-proto",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-logs-otlp-proto@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-logs-otlp-proto@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-metrics-otlp-grpc",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-grpc@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-grpc@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-metrics-otlp-http",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-http@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-http@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-metrics-otlp-proto",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-proto@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-metrics-otlp-proto@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-prometheus",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-prometheus@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-prometheus@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-trace-otlp-grpc",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-trace-otlp-grpc@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-trace-otlp-grpc@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-trace-otlp-http",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-trace-otlp-http@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-trace-otlp-http@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-trace-otlp-proto",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/exporter-trace-otlp-proto@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-trace-otlp-proto@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/exporter-zipkin",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/exporter-zipkin@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/exporter-zipkin@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation",
+   "version": "0.207.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation@0.207.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation@0.207.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation",
+   "version": "0.212.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation@0.212.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation@0.212.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation",
+   "version": "0.213.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation@0.213.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation@0.213.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-amqplib",
+   "version": "0.60.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-amqplib@0.60.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-amqplib@0.60.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-amqplib",
+   "version": "0.65.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-amqplib@0.65.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-amqplib@0.65.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-aws-lambda",
+   "version": "0.70.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-aws-lambda@0.70.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-aws-lambda@0.70.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-aws-sdk",
+   "version": "0.73.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-aws-sdk@0.73.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-aws-sdk@0.73.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-bunyan",
+   "version": "0.63.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-bunyan@0.63.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-bunyan@0.63.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-cassandra-driver",
+   "version": "0.63.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-cassandra-driver@0.63.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-cassandra-driver@0.63.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-connect",
+   "version": "0.56.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-connect@0.56.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-connect@0.56.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-connect",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-connect@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-connect@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-cucumber",
+   "version": "0.34.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-cucumber@0.34.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-cucumber@0.34.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-dataloader",
+   "version": "0.30.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-dataloader@0.30.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-dataloader@0.30.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-dataloader",
+   "version": "0.35.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-dataloader@0.35.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-dataloader@0.35.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-dns",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-dns@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-dns@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-express",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-express@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-express@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-express",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-express@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-express@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-fs",
+   "version": "0.32.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-fs@0.32.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-fs@0.32.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-fs",
+   "version": "0.37.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-fs@0.37.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-fs@0.37.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-generic-pool",
+   "version": "0.56.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-generic-pool@0.56.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-generic-pool@0.56.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-generic-pool",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-generic-pool@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-generic-pool@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-graphql",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-graphql@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-graphql@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-graphql",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-graphql@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-graphql@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-grpc",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-grpc@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-grpc@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-hapi",
+   "version": "0.59.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-hapi@0.59.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-hapi@0.59.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-hapi",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-hapi@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-hapi@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-http",
+   "version": "0.213.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-http@0.213.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-http@0.213.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-http",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-http@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-http@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-ioredis",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-ioredis@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-ioredis@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-ioredis",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-ioredis@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-ioredis@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-kafkajs",
+   "version": "0.22.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-kafkajs@0.22.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-kafkajs@0.22.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-kafkajs",
+   "version": "0.27.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-kafkajs@0.27.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-kafkajs@0.27.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-knex",
+   "version": "0.57.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-knex@0.57.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-knex@0.57.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-knex",
+   "version": "0.62.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-knex@0.62.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-knex@0.62.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-koa",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-koa@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-koa@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-koa",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-koa@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-koa@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-lru-memoizer",
+   "version": "0.57.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-lru-memoizer@0.57.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-lru-memoizer@0.57.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-lru-memoizer",
+   "version": "0.62.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-lru-memoizer@0.62.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-lru-memoizer@0.62.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-memcached",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-memcached@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-memcached@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mongodb",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mongodb@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mongodb@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mongodb",
+   "version": "0.71.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mongodb@0.71.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mongodb@0.71.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mongoose",
+   "version": "0.59.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mongoose@0.59.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mongoose@0.59.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mongoose",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mongoose@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mongoose@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mysql",
+   "version": "0.59.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mysql@0.59.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mysql@0.59.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mysql",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mysql@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mysql@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mysql2",
+   "version": "0.59.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mysql2@0.59.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mysql2@0.59.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-mysql2",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-mysql2@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-mysql2@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-nestjs-core",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-nestjs-core@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-nestjs-core@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-net",
+   "version": "0.62.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-net@0.62.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-net@0.62.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-openai",
+   "version": "0.16.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-openai@0.16.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-openai@0.16.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-oracledb",
+   "version": "0.43.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-oracledb@0.43.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-oracledb@0.43.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-pg",
+   "version": "0.65.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-pg@0.65.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-pg@0.65.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-pg",
+   "version": "0.70.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-pg@0.70.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-pg@0.70.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-pino",
+   "version": "0.64.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-pino@0.64.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-pino@0.64.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-redis",
+   "version": "0.61.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-redis@0.61.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-redis@0.61.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-redis",
+   "version": "0.66.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-redis@0.66.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-redis@0.66.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-restify",
+   "version": "0.63.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-restify@0.63.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-restify@0.63.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-router",
+   "version": "0.62.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-router@0.62.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-router@0.62.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-runtime-node",
+   "version": "0.31.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-runtime-node@0.31.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-runtime-node@0.31.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-socket.io",
+   "version": "0.65.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-socket.io@0.65.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-socket.io@0.65.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-tedious",
+   "version": "0.32.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-tedious@0.32.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-tedious@0.32.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-tedious",
+   "version": "0.37.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-tedious@0.37.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-tedious@0.37.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-undici",
+   "version": "0.23.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-undici@0.23.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-undici@0.23.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-undici",
+   "version": "0.28.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-undici@0.28.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-undici@0.28.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/instrumentation-winston",
+   "version": "0.62.0",
+   "purl": "pkg:npm/%40opentelemetry/instrumentation-winston@0.62.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/instrumentation-winston@0.62.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/otlp-exporter-base",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/otlp-exporter-base@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/otlp-exporter-base@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/otlp-grpc-exporter-base",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/otlp-grpc-exporter-base@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/otlp-grpc-exporter-base@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/otlp-transformer",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/otlp-transformer@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/otlp-transformer@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/propagator-b3",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/propagator-b3@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/propagator-b3@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/propagator-jaeger",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/propagator-jaeger@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/propagator-jaeger@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/redis-common",
+   "version": "0.38.2",
+   "purl": "pkg:npm/%40opentelemetry/redis-common@0.38.2",
+   "bom-ref": "pkg:npm/%40opentelemetry/redis-common@0.38.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/redis-common",
+   "version": "0.38.3",
+   "purl": "pkg:npm/%40opentelemetry/redis-common@0.38.3",
+   "bom-ref": "pkg:npm/%40opentelemetry/redis-common@0.38.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resource-detector-alibaba-cloud",
+   "version": "0.33.8",
+   "purl": "pkg:npm/%40opentelemetry/resource-detector-alibaba-cloud@0.33.8",
+   "bom-ref": "pkg:npm/%40opentelemetry/resource-detector-alibaba-cloud@0.33.8",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resource-detector-aws",
+   "version": "2.18.0",
+   "purl": "pkg:npm/%40opentelemetry/resource-detector-aws@2.18.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/resource-detector-aws@2.18.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resource-detector-azure",
+   "version": "0.26.0",
+   "purl": "pkg:npm/%40opentelemetry/resource-detector-azure@0.26.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/resource-detector-azure@0.26.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resource-detector-container",
+   "version": "0.8.9",
+   "purl": "pkg:npm/%40opentelemetry/resource-detector-container@0.8.9",
+   "bom-ref": "pkg:npm/%40opentelemetry/resource-detector-container@0.8.9",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resource-detector-gcp",
+   "version": "0.53.0",
+   "purl": "pkg:npm/%40opentelemetry/resource-detector-gcp@0.53.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/resource-detector-gcp@0.53.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resources",
+   "version": "2.6.0",
+   "purl": "pkg:npm/%40opentelemetry/resources@2.6.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/resources@2.6.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/resources",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/resources@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/resources@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-logs",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/sdk-logs@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-logs@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-metrics",
+   "version": "2.6.0",
+   "purl": "pkg:npm/%40opentelemetry/sdk-metrics@2.6.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-metrics@2.6.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-metrics",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/sdk-metrics@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-metrics@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-node",
+   "version": "0.218.0",
+   "purl": "pkg:npm/%40opentelemetry/sdk-node@0.218.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-node@0.218.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-trace-base",
+   "version": "2.6.0",
+   "purl": "pkg:npm/%40opentelemetry/sdk-trace-base@2.6.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-trace-base@2.6.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-trace-base",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/sdk-trace-base@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-trace-base@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sdk-trace-node",
+   "version": "2.7.1",
+   "purl": "pkg:npm/%40opentelemetry/sdk-trace-node@2.7.1",
+   "bom-ref": "pkg:npm/%40opentelemetry/sdk-trace-node@2.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/semantic-conventions",
+   "version": "1.40.0",
+   "purl": "pkg:npm/%40opentelemetry/semantic-conventions@1.40.0",
+   "bom-ref": "pkg:npm/%40opentelemetry/semantic-conventions@1.40.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@opentelemetry/sql-common",
+   "version": "0.41.2",
+   "purl": "pkg:npm/%40opentelemetry/sql-common@0.41.2",
+   "bom-ref": "pkg:npm/%40opentelemetry/sql-common@0.41.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@prisma/instrumentation",
+   "version": "7.4.2",
+   "purl": "pkg:npm/%40prisma/instrumentation@7.4.2",
+   "bom-ref": "pkg:npm/%40prisma/instrumentation@7.4.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/aspromise",
+   "version": "1.1.2",
+   "purl": "pkg:npm/%40protobufjs/aspromise@1.1.2",
+   "bom-ref": "pkg:npm/%40protobufjs/aspromise@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/base64",
+   "version": "1.1.2",
+   "purl": "pkg:npm/%40protobufjs/base64@1.1.2",
+   "bom-ref": "pkg:npm/%40protobufjs/base64@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/codegen",
+   "version": "2.0.5",
+   "purl": "pkg:npm/%40protobufjs/codegen@2.0.5",
+   "bom-ref": "pkg:npm/%40protobufjs/codegen@2.0.5",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/eventemitter",
+   "version": "1.1.1",
+   "purl": "pkg:npm/%40protobufjs/eventemitter@1.1.1",
+   "bom-ref": "pkg:npm/%40protobufjs/eventemitter@1.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/fetch",
+   "version": "1.1.1",
+   "purl": "pkg:npm/%40protobufjs/fetch@1.1.1",
+   "bom-ref": "pkg:npm/%40protobufjs/fetch@1.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/float",
+   "version": "1.0.2",
+   "purl": "pkg:npm/%40protobufjs/float@1.0.2",
+   "bom-ref": "pkg:npm/%40protobufjs/float@1.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/inquire",
+   "version": "1.1.2",
+   "purl": "pkg:npm/%40protobufjs/inquire@1.1.2",
+   "bom-ref": "pkg:npm/%40protobufjs/inquire@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/path",
+   "version": "1.1.2",
+   "purl": "pkg:npm/%40protobufjs/path@1.1.2",
+   "bom-ref": "pkg:npm/%40protobufjs/path@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/pool",
+   "version": "1.1.0",
+   "purl": "pkg:npm/%40protobufjs/pool@1.1.0",
+   "bom-ref": "pkg:npm/%40protobufjs/pool@1.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@protobufjs/utf8",
+   "version": "1.1.1",
+   "purl": "pkg:npm/%40protobufjs/utf8@1.1.1",
+   "bom-ref": "pkg:npm/%40protobufjs/utf8@1.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@sentry/core",
+   "version": "10.45.0",
+   "purl": "pkg:npm/%40sentry/core@10.45.0",
+   "bom-ref": "pkg:npm/%40sentry/core@10.45.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@sentry/node",
+   "version": "10.45.0",
+   "purl": "pkg:npm/%40sentry/node@10.45.0",
+   "bom-ref": "pkg:npm/%40sentry/node@10.45.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@sentry/node-core",
+   "version": "10.45.0",
+   "purl": "pkg:npm/%40sentry/node-core@10.45.0",
+   "bom-ref": "pkg:npm/%40sentry/node-core@10.45.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@sentry/opentelemetry",
+   "version": "10.45.0",
+   "purl": "pkg:npm/%40sentry/opentelemetry@10.45.0",
+   "bom-ref": "pkg:npm/%40sentry/opentelemetry@10.45.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/aws-lambda",
+   "version": "8.10.161",
+   "purl": "pkg:npm/%40types/aws-lambda@8.10.161",
+   "bom-ref": "pkg:npm/%40types/aws-lambda@8.10.161",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/bunyan",
+   "version": "1.8.11",
+   "purl": "pkg:npm/%40types/bunyan@1.8.11",
+   "bom-ref": "pkg:npm/%40types/bunyan@1.8.11",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/connect",
+   "version": "3.4.38",
+   "purl": "pkg:npm/%40types/connect@3.4.38",
+   "bom-ref": "pkg:npm/%40types/connect@3.4.38",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/estree",
+   "version": "1.0.8",
+   "purl": "pkg:npm/%40types/estree@1.0.8",
+   "bom-ref": "pkg:npm/%40types/estree@1.0.8",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/memcached",
+   "version": "2.2.10",
+   "purl": "pkg:npm/%40types/memcached@2.2.10",
+   "bom-ref": "pkg:npm/%40types/memcached@2.2.10",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/mysql",
+   "version": "2.15.27",
+   "purl": "pkg:npm/%40types/mysql@2.15.27",
+   "bom-ref": "pkg:npm/%40types/mysql@2.15.27",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/node",
+   "version": "22.19.15",
+   "purl": "pkg:npm/%40types/node@22.19.15",
+   "bom-ref": "pkg:npm/%40types/node@22.19.15",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/oracledb",
+   "version": "6.5.2",
+   "purl": "pkg:npm/%40types/oracledb@6.5.2",
+   "bom-ref": "pkg:npm/%40types/oracledb@6.5.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/pg",
+   "version": "8.15.6",
+   "purl": "pkg:npm/%40types/pg@8.15.6",
+   "bom-ref": "pkg:npm/%40types/pg@8.15.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/pg-pool",
+   "version": "2.0.7",
+   "purl": "pkg:npm/%40types/pg-pool@2.0.7",
+   "bom-ref": "pkg:npm/%40types/pg-pool@2.0.7",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@types/tedious",
+   "version": "4.0.14",
+   "purl": "pkg:npm/%40types/tedious@4.0.14",
+   "bom-ref": "pkg:npm/%40types/tedious@4.0.14",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/expect",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/expect@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/expect@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/mocker",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/mocker@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/mocker@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/pretty-format",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/pretty-format@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/pretty-format@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/runner",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/runner@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/runner@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/snapshot",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/snapshot@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/snapshot@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/spy",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/spy@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/spy@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@vitest/utils",
+   "version": "2.1.9",
+   "purl": "pkg:npm/%40vitest/utils@2.1.9",
+   "bom-ref": "pkg:npm/%40vitest/utils@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "accepts",
+   "version": "2.0.0",
+   "purl": "pkg:npm/accepts@2.0.0",
+   "bom-ref": "pkg:npm/accepts@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "acorn",
+   "version": "8.16.0",
+   "purl": "pkg:npm/acorn@8.16.0",
+   "bom-ref": "pkg:npm/acorn@8.16.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "acorn-import-attributes",
+   "version": "1.9.5",
+   "purl": "pkg:npm/acorn-import-attributes@1.9.5",
+   "bom-ref": "pkg:npm/acorn-import-attributes@1.9.5",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "agent-base",
+   "version": "7.1.4",
+   "purl": "pkg:npm/agent-base@7.1.4",
+   "bom-ref": "pkg:npm/agent-base@7.1.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ajv",
+   "version": "8.18.0",
+   "purl": "pkg:npm/ajv@8.18.0",
+   "bom-ref": "pkg:npm/ajv@8.18.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ajv-formats",
+   "version": "3.0.1",
+   "purl": "pkg:npm/ajv-formats@3.0.1",
+   "bom-ref": "pkg:npm/ajv-formats@3.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ansi-regex",
+   "version": "5.0.1",
+   "purl": "pkg:npm/ansi-regex@5.0.1",
+   "bom-ref": "pkg:npm/ansi-regex@5.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ansi-styles",
+   "version": "4.3.0",
+   "purl": "pkg:npm/ansi-styles@4.3.0",
+   "bom-ref": "pkg:npm/ansi-styles@4.3.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "assertion-error",
+   "version": "2.0.1",
+   "purl": "pkg:npm/assertion-error@2.0.1",
+   "bom-ref": "pkg:npm/assertion-error@2.0.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "balanced-match",
+   "version": "4.0.4",
+   "purl": "pkg:npm/balanced-match@4.0.4",
+   "bom-ref": "pkg:npm/balanced-match@4.0.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "base64-js",
+   "version": "1.5.1",
+   "purl": "pkg:npm/base64-js@1.5.1",
+   "bom-ref": "pkg:npm/base64-js@1.5.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "bignumber.js",
+   "version": "9.3.1",
+   "purl": "pkg:npm/bignumber.js@9.3.1",
+   "bom-ref": "pkg:npm/bignumber.js@9.3.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "body-parser",
+   "version": "2.2.2",
+   "purl": "pkg:npm/body-parser@2.2.2",
+   "bom-ref": "pkg:npm/body-parser@2.2.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "brace-expansion",
+   "version": "5.0.4",
+   "purl": "pkg:npm/brace-expansion@5.0.4",
+   "bom-ref": "pkg:npm/brace-expansion@5.0.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "buffer-equal-constant-time",
+   "version": "1.0.1",
+   "purl": "pkg:npm/buffer-equal-constant-time@1.0.1",
+   "bom-ref": "pkg:npm/buffer-equal-constant-time@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "bytes",
+   "version": "3.1.2",
+   "purl": "pkg:npm/bytes@3.1.2",
+   "bom-ref": "pkg:npm/bytes@3.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cac",
+   "version": "6.7.14",
+   "purl": "pkg:npm/cac@6.7.14",
+   "bom-ref": "pkg:npm/cac@6.7.14",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "call-bind-apply-helpers",
+   "version": "1.0.2",
+   "purl": "pkg:npm/call-bind-apply-helpers@1.0.2",
+   "bom-ref": "pkg:npm/call-bind-apply-helpers@1.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "call-bound",
+   "version": "1.0.4",
+   "purl": "pkg:npm/call-bound@1.0.4",
+   "bom-ref": "pkg:npm/call-bound@1.0.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "chai",
+   "version": "5.3.3",
+   "purl": "pkg:npm/chai@5.3.3",
+   "bom-ref": "pkg:npm/chai@5.3.3",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "check-error",
+   "version": "2.1.3",
+   "purl": "pkg:npm/check-error@2.1.3",
+   "bom-ref": "pkg:npm/check-error@2.1.3",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cjs-module-lexer",
+   "version": "2.2.0",
+   "purl": "pkg:npm/cjs-module-lexer@2.2.0",
+   "bom-ref": "pkg:npm/cjs-module-lexer@2.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cliui",
+   "version": "8.0.1",
+   "purl": "pkg:npm/cliui@8.0.1",
+   "bom-ref": "pkg:npm/cliui@8.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "color-convert",
+   "version": "2.0.1",
+   "purl": "pkg:npm/color-convert@2.0.1",
+   "bom-ref": "pkg:npm/color-convert@2.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "color-name",
+   "version": "1.1.4",
+   "purl": "pkg:npm/color-name@1.1.4",
+   "bom-ref": "pkg:npm/color-name@1.1.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "content-disposition",
+   "version": "1.0.1",
+   "purl": "pkg:npm/content-disposition@1.0.1",
+   "bom-ref": "pkg:npm/content-disposition@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "content-type",
+   "version": "1.0.5",
+   "purl": "pkg:npm/content-type@1.0.5",
+   "bom-ref": "pkg:npm/content-type@1.0.5",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cookie",
+   "version": "0.7.2",
+   "purl": "pkg:npm/cookie@0.7.2",
+   "bom-ref": "pkg:npm/cookie@0.7.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cookie-signature",
+   "version": "1.2.2",
+   "purl": "pkg:npm/cookie-signature@1.2.2",
+   "bom-ref": "pkg:npm/cookie-signature@1.2.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cors",
+   "version": "2.8.6",
+   "purl": "pkg:npm/cors@2.8.6",
+   "bom-ref": "pkg:npm/cors@2.8.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cross-spawn",
+   "version": "7.0.6",
+   "purl": "pkg:npm/cross-spawn@7.0.6",
+   "bom-ref": "pkg:npm/cross-spawn@7.0.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "data-uri-to-buffer",
+   "version": "4.0.1",
+   "purl": "pkg:npm/data-uri-to-buffer@4.0.1",
+   "bom-ref": "pkg:npm/data-uri-to-buffer@4.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "version": "4.4.3",
+   "purl": "pkg:npm/debug@4.4.3",
+   "bom-ref": "pkg:npm/debug@4.4.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "deep-eql",
+   "version": "5.0.2",
+   "purl": "pkg:npm/deep-eql@5.0.2",
+   "bom-ref": "pkg:npm/deep-eql@5.0.2",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "depd",
+   "version": "2.0.0",
+   "purl": "pkg:npm/depd@2.0.0",
+   "bom-ref": "pkg:npm/depd@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "dunder-proto",
+   "version": "1.0.1",
+   "purl": "pkg:npm/dunder-proto@1.0.1",
+   "bom-ref": "pkg:npm/dunder-proto@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ecdsa-sig-formatter",
+   "version": "1.0.11",
+   "purl": "pkg:npm/ecdsa-sig-formatter@1.0.11",
+   "bom-ref": "pkg:npm/ecdsa-sig-formatter@1.0.11",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ee-first",
+   "version": "1.1.1",
+   "purl": "pkg:npm/ee-first@1.1.1",
+   "bom-ref": "pkg:npm/ee-first@1.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "emoji-regex",
+   "version": "8.0.0",
+   "purl": "pkg:npm/emoji-regex@8.0.0",
+   "bom-ref": "pkg:npm/emoji-regex@8.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "encodeurl",
+   "version": "2.0.0",
+   "purl": "pkg:npm/encodeurl@2.0.0",
+   "bom-ref": "pkg:npm/encodeurl@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "encoding",
+   "version": "0.1.13",
+   "purl": "pkg:npm/encoding@0.1.13",
+   "bom-ref": "pkg:npm/encoding@0.1.13",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "es-define-property",
+   "version": "1.0.1",
+   "purl": "pkg:npm/es-define-property@1.0.1",
+   "bom-ref": "pkg:npm/es-define-property@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "es-errors",
+   "version": "1.3.0",
+   "purl": "pkg:npm/es-errors@1.3.0",
+   "bom-ref": "pkg:npm/es-errors@1.3.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "es-module-lexer",
+   "version": "1.7.0",
+   "purl": "pkg:npm/es-module-lexer@1.7.0",
+   "bom-ref": "pkg:npm/es-module-lexer@1.7.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "es-object-atoms",
+   "version": "1.1.1",
+   "purl": "pkg:npm/es-object-atoms@1.1.1",
+   "bom-ref": "pkg:npm/es-object-atoms@1.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "esbuild",
+   "version": "0.27.3",
+   "purl": "pkg:npm/esbuild@0.27.3",
+   "bom-ref": "pkg:npm/esbuild@0.27.3",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "escalade",
+   "version": "3.2.0",
+   "purl": "pkg:npm/escalade@3.2.0",
+   "bom-ref": "pkg:npm/escalade@3.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "escape-html",
+   "version": "1.0.3",
+   "purl": "pkg:npm/escape-html@1.0.3",
+   "bom-ref": "pkg:npm/escape-html@1.0.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "estree-walker",
+   "version": "3.0.3",
+   "purl": "pkg:npm/estree-walker@3.0.3",
+   "bom-ref": "pkg:npm/estree-walker@3.0.3",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "etag",
+   "version": "1.8.1",
+   "purl": "pkg:npm/etag@1.8.1",
+   "bom-ref": "pkg:npm/etag@1.8.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "eventsource",
+   "version": "3.0.7",
+   "purl": "pkg:npm/eventsource@3.0.7",
+   "bom-ref": "pkg:npm/eventsource@3.0.7",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "eventsource-parser",
+   "version": "3.0.6",
+   "purl": "pkg:npm/eventsource-parser@3.0.6",
+   "bom-ref": "pkg:npm/eventsource-parser@3.0.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "expect-type",
+   "version": "1.3.0",
+   "purl": "pkg:npm/expect-type@1.3.0",
+   "bom-ref": "pkg:npm/expect-type@1.3.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "express",
+   "version": "5.2.1",
+   "purl": "pkg:npm/express@5.2.1",
+   "bom-ref": "pkg:npm/express@5.2.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "express-rate-limit",
+   "version": "8.3.0",
+   "purl": "pkg:npm/express-rate-limit@8.3.0",
+   "bom-ref": "pkg:npm/express-rate-limit@8.3.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "extend",
+   "version": "3.0.2",
+   "purl": "pkg:npm/extend@3.0.2",
+   "bom-ref": "pkg:npm/extend@3.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "fast-deep-equal",
+   "version": "3.1.3",
+   "purl": "pkg:npm/fast-deep-equal@3.1.3",
+   "bom-ref": "pkg:npm/fast-deep-equal@3.1.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "fast-uri",
+   "version": "3.1.2",
+   "purl": "pkg:npm/fast-uri@3.1.2",
+   "bom-ref": "pkg:npm/fast-uri@3.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "fetch-blob",
+   "version": "3.2.0",
+   "purl": "pkg:npm/fetch-blob@3.2.0",
+   "bom-ref": "pkg:npm/fetch-blob@3.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "finalhandler",
+   "version": "2.1.1",
+   "purl": "pkg:npm/finalhandler@2.1.1",
+   "bom-ref": "pkg:npm/finalhandler@2.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "formdata-polyfill",
+   "version": "4.0.10",
+   "purl": "pkg:npm/formdata-polyfill@4.0.10",
+   "bom-ref": "pkg:npm/formdata-polyfill@4.0.10",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "forwarded",
+   "version": "0.2.0",
+   "purl": "pkg:npm/forwarded@0.2.0",
+   "bom-ref": "pkg:npm/forwarded@0.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "forwarded-parse",
+   "version": "2.1.2",
+   "purl": "pkg:npm/forwarded-parse@2.1.2",
+   "bom-ref": "pkg:npm/forwarded-parse@2.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "fresh",
+   "version": "2.0.0",
+   "purl": "pkg:npm/fresh@2.0.0",
+   "bom-ref": "pkg:npm/fresh@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "function-bind",
+   "version": "1.1.2",
+   "purl": "pkg:npm/function-bind@1.1.2",
+   "bom-ref": "pkg:npm/function-bind@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gaxios",
+   "version": "6.7.1",
+   "purl": "pkg:npm/gaxios@6.7.1",
+   "bom-ref": "pkg:npm/gaxios@6.7.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gaxios",
+   "version": "7.1.4",
+   "purl": "pkg:npm/gaxios@7.1.4",
+   "bom-ref": "pkg:npm/gaxios@7.1.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gcp-metadata",
+   "version": "6.1.1",
+   "purl": "pkg:npm/gcp-metadata@6.1.1",
+   "bom-ref": "pkg:npm/gcp-metadata@6.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gcp-metadata",
+   "version": "8.1.2",
+   "purl": "pkg:npm/gcp-metadata@8.1.2",
+   "bom-ref": "pkg:npm/gcp-metadata@8.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "get-caller-file",
+   "version": "2.0.5",
+   "purl": "pkg:npm/get-caller-file@2.0.5",
+   "bom-ref": "pkg:npm/get-caller-file@2.0.5",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "get-intrinsic",
+   "version": "1.3.0",
+   "purl": "pkg:npm/get-intrinsic@1.3.0",
+   "bom-ref": "pkg:npm/get-intrinsic@1.3.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "get-proto",
+   "version": "1.0.1",
+   "purl": "pkg:npm/get-proto@1.0.1",
+   "bom-ref": "pkg:npm/get-proto@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "get-tsconfig",
+   "version": "4.13.6",
+   "purl": "pkg:npm/get-tsconfig@4.13.6",
+   "bom-ref": "pkg:npm/get-tsconfig@4.13.6",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "google-auth-library",
+   "version": "9.15.1",
+   "purl": "pkg:npm/google-auth-library@9.15.1",
+   "bom-ref": "pkg:npm/google-auth-library@9.15.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "google-logging-utils",
+   "version": "0.0.2",
+   "purl": "pkg:npm/google-logging-utils@0.0.2",
+   "bom-ref": "pkg:npm/google-logging-utils@0.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "google-logging-utils",
+   "version": "1.1.3",
+   "purl": "pkg:npm/google-logging-utils@1.1.3",
+   "bom-ref": "pkg:npm/google-logging-utils@1.1.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "googleapis",
+   "version": "137.1.0",
+   "purl": "pkg:npm/googleapis@137.1.0",
+   "bom-ref": "pkg:npm/googleapis@137.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "googleapis-common",
+   "version": "7.2.0",
+   "purl": "pkg:npm/googleapis-common@7.2.0",
+   "bom-ref": "pkg:npm/googleapis-common@7.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gopd",
+   "version": "1.2.0",
+   "purl": "pkg:npm/gopd@1.2.0",
+   "bom-ref": "pkg:npm/gopd@1.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "gtoken",
+   "version": "7.1.0",
+   "purl": "pkg:npm/gtoken@7.1.0",
+   "bom-ref": "pkg:npm/gtoken@7.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "has-symbols",
+   "version": "1.1.0",
+   "purl": "pkg:npm/has-symbols@1.1.0",
+   "bom-ref": "pkg:npm/has-symbols@1.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "hasown",
+   "version": "2.0.2",
+   "purl": "pkg:npm/hasown@2.0.2",
+   "bom-ref": "pkg:npm/hasown@2.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "hono",
+   "version": "4.12.8",
+   "purl": "pkg:npm/hono@4.12.8",
+   "bom-ref": "pkg:npm/hono@4.12.8",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "http-errors",
+   "version": "2.0.1",
+   "purl": "pkg:npm/http-errors@2.0.1",
+   "bom-ref": "pkg:npm/http-errors@2.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "https-proxy-agent",
+   "version": "7.0.6",
+   "purl": "pkg:npm/https-proxy-agent@7.0.6",
+   "bom-ref": "pkg:npm/https-proxy-agent@7.0.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "iconv-lite",
+   "version": "0.6.3",
+   "purl": "pkg:npm/iconv-lite@0.6.3",
+   "bom-ref": "pkg:npm/iconv-lite@0.6.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "iconv-lite",
+   "version": "0.7.2",
+   "purl": "pkg:npm/iconv-lite@0.7.2",
+   "bom-ref": "pkg:npm/iconv-lite@0.7.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "import-in-the-middle",
+   "version": "2.0.6",
+   "purl": "pkg:npm/import-in-the-middle@2.0.6",
+   "bom-ref": "pkg:npm/import-in-the-middle@2.0.6",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "import-in-the-middle",
+   "version": "3.0.0",
+   "purl": "pkg:npm/import-in-the-middle@3.0.0",
+   "bom-ref": "pkg:npm/import-in-the-middle@3.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "inherits",
+   "version": "2.0.4",
+   "purl": "pkg:npm/inherits@2.0.4",
+   "bom-ref": "pkg:npm/inherits@2.0.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ip-address",
+   "version": "10.1.0",
+   "purl": "pkg:npm/ip-address@10.1.0",
+   "bom-ref": "pkg:npm/ip-address@10.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ipaddr.js",
+   "version": "1.9.1",
+   "purl": "pkg:npm/ipaddr.js@1.9.1",
+   "bom-ref": "pkg:npm/ipaddr.js@1.9.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "is-fullwidth-code-point",
+   "version": "3.0.0",
+   "purl": "pkg:npm/is-fullwidth-code-point@3.0.0",
+   "bom-ref": "pkg:npm/is-fullwidth-code-point@3.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "is-promise",
+   "version": "4.0.0",
+   "purl": "pkg:npm/is-promise@4.0.0",
+   "bom-ref": "pkg:npm/is-promise@4.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "is-stream",
+   "version": "2.0.1",
+   "purl": "pkg:npm/is-stream@2.0.1",
+   "bom-ref": "pkg:npm/is-stream@2.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "isexe",
+   "version": "2.0.0",
+   "purl": "pkg:npm/isexe@2.0.0",
+   "bom-ref": "pkg:npm/isexe@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "jose",
+   "version": "6.2.0",
+   "purl": "pkg:npm/jose@6.2.0",
+   "bom-ref": "pkg:npm/jose@6.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "json-bigint",
+   "version": "1.0.0",
+   "purl": "pkg:npm/json-bigint@1.0.0",
+   "bom-ref": "pkg:npm/json-bigint@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "json-schema-traverse",
+   "version": "1.0.0",
+   "purl": "pkg:npm/json-schema-traverse@1.0.0",
+   "bom-ref": "pkg:npm/json-schema-traverse@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "json-schema-typed",
+   "version": "8.0.2",
+   "purl": "pkg:npm/json-schema-typed@8.0.2",
+   "bom-ref": "pkg:npm/json-schema-typed@8.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "jwa",
+   "version": "2.0.1",
+   "purl": "pkg:npm/jwa@2.0.1",
+   "bom-ref": "pkg:npm/jwa@2.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "jws",
+   "version": "4.0.1",
+   "purl": "pkg:npm/jws@4.0.1",
+   "bom-ref": "pkg:npm/jws@4.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "lodash.camelcase",
+   "version": "4.3.0",
+   "purl": "pkg:npm/lodash.camelcase@4.3.0",
+   "bom-ref": "pkg:npm/lodash.camelcase@4.3.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "long",
+   "version": "5.3.2",
+   "purl": "pkg:npm/long@5.3.2",
+   "bom-ref": "pkg:npm/long@5.3.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "loupe",
+   "version": "3.2.1",
+   "purl": "pkg:npm/loupe@3.2.1",
+   "bom-ref": "pkg:npm/loupe@3.2.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "magic-string",
+   "version": "0.30.21",
+   "purl": "pkg:npm/magic-string@0.30.21",
+   "bom-ref": "pkg:npm/magic-string@0.30.21",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "math-intrinsics",
+   "version": "1.1.0",
+   "purl": "pkg:npm/math-intrinsics@1.1.0",
+   "bom-ref": "pkg:npm/math-intrinsics@1.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "media-typer",
+   "version": "1.1.0",
+   "purl": "pkg:npm/media-typer@1.1.0",
+   "bom-ref": "pkg:npm/media-typer@1.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "merge-descriptors",
+   "version": "2.0.0",
+   "purl": "pkg:npm/merge-descriptors@2.0.0",
+   "bom-ref": "pkg:npm/merge-descriptors@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "mime-db",
+   "version": "1.54.0",
+   "purl": "pkg:npm/mime-db@1.54.0",
+   "bom-ref": "pkg:npm/mime-db@1.54.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "mime-types",
+   "version": "3.0.2",
+   "purl": "pkg:npm/mime-types@3.0.2",
+   "bom-ref": "pkg:npm/mime-types@3.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "minimatch",
+   "version": "10.2.4",
+   "purl": "pkg:npm/minimatch@10.2.4",
+   "bom-ref": "pkg:npm/minimatch@10.2.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BlueOak-1.0.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "module-details-from-path",
+   "version": "1.0.4",
+   "purl": "pkg:npm/module-details-from-path@1.0.4",
+   "bom-ref": "pkg:npm/module-details-from-path@1.0.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ms",
+   "version": "2.1.3",
+   "purl": "pkg:npm/ms@2.1.3",
+   "bom-ref": "pkg:npm/ms@2.1.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "nanoid",
+   "version": "3.3.11",
+   "purl": "pkg:npm/nanoid@3.3.11",
+   "bom-ref": "pkg:npm/nanoid@3.3.11",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "negotiator",
+   "version": "1.0.0",
+   "purl": "pkg:npm/negotiator@1.0.0",
+   "bom-ref": "pkg:npm/negotiator@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "node-domexception",
+   "version": "1.0.0",
+   "purl": "pkg:npm/node-domexception@1.0.0",
+   "bom-ref": "pkg:npm/node-domexception@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "node-fetch",
+   "version": "2.7.0",
+   "purl": "pkg:npm/node-fetch@2.7.0",
+   "bom-ref": "pkg:npm/node-fetch@2.7.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "node-fetch",
+   "version": "3.3.2",
+   "purl": "pkg:npm/node-fetch@3.3.2",
+   "bom-ref": "pkg:npm/node-fetch@3.3.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "object-assign",
+   "version": "4.1.1",
+   "purl": "pkg:npm/object-assign@4.1.1",
+   "bom-ref": "pkg:npm/object-assign@4.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "object-inspect",
+   "version": "1.13.4",
+   "purl": "pkg:npm/object-inspect@1.13.4",
+   "bom-ref": "pkg:npm/object-inspect@1.13.4",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "on-finished",
+   "version": "2.4.1",
+   "purl": "pkg:npm/on-finished@2.4.1",
+   "bom-ref": "pkg:npm/on-finished@2.4.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "once",
+   "version": "1.4.0",
+   "purl": "pkg:npm/once@1.4.0",
+   "bom-ref": "pkg:npm/once@1.4.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "parseurl",
+   "version": "1.3.3",
+   "purl": "pkg:npm/parseurl@1.3.3",
+   "bom-ref": "pkg:npm/parseurl@1.3.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "path-key",
+   "version": "3.1.1",
+   "purl": "pkg:npm/path-key@3.1.1",
+   "bom-ref": "pkg:npm/path-key@3.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "path-to-regexp",
+   "version": "8.4.0",
+   "purl": "pkg:npm/path-to-regexp@8.4.0",
+   "bom-ref": "pkg:npm/path-to-regexp@8.4.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pathe",
+   "version": "1.1.2",
+   "purl": "pkg:npm/pathe@1.1.2",
+   "bom-ref": "pkg:npm/pathe@1.1.2",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pathval",
+   "version": "2.0.1",
+   "purl": "pkg:npm/pathval@2.0.1",
+   "bom-ref": "pkg:npm/pathval@2.0.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pg-int8",
+   "version": "1.0.1",
+   "purl": "pkg:npm/pg-int8@1.0.1",
+   "bom-ref": "pkg:npm/pg-int8@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pg-protocol",
+   "version": "1.13.0",
+   "purl": "pkg:npm/pg-protocol@1.13.0",
+   "bom-ref": "pkg:npm/pg-protocol@1.13.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pg-types",
+   "version": "2.2.0",
+   "purl": "pkg:npm/pg-types@2.2.0",
+   "bom-ref": "pkg:npm/pg-types@2.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "picocolors",
+   "version": "1.1.1",
+   "purl": "pkg:npm/picocolors@1.1.1",
+   "bom-ref": "pkg:npm/picocolors@1.1.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pkce-challenge",
+   "version": "5.0.1",
+   "purl": "pkg:npm/pkce-challenge@5.0.1",
+   "bom-ref": "pkg:npm/pkce-challenge@5.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "postcss",
+   "version": "8.5.8",
+   "purl": "pkg:npm/postcss@8.5.8",
+   "bom-ref": "pkg:npm/postcss@8.5.8",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "postgres-array",
+   "version": "2.0.0",
+   "purl": "pkg:npm/postgres-array@2.0.0",
+   "bom-ref": "pkg:npm/postgres-array@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "postgres-bytea",
+   "version": "1.0.1",
+   "purl": "pkg:npm/postgres-bytea@1.0.1",
+   "bom-ref": "pkg:npm/postgres-bytea@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "postgres-date",
+   "version": "1.0.7",
+   "purl": "pkg:npm/postgres-date@1.0.7",
+   "bom-ref": "pkg:npm/postgres-date@1.0.7",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "postgres-interval",
+   "version": "1.2.0",
+   "purl": "pkg:npm/postgres-interval@1.2.0",
+   "bom-ref": "pkg:npm/postgres-interval@1.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "protobufjs",
+   "version": "7.6.2",
+   "purl": "pkg:npm/protobufjs@7.6.2",
+   "bom-ref": "pkg:npm/protobufjs@7.6.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "proxy-addr",
+   "version": "2.0.7",
+   "purl": "pkg:npm/proxy-addr@2.0.7",
+   "bom-ref": "pkg:npm/proxy-addr@2.0.7",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "qs",
+   "version": "6.15.0",
+   "purl": "pkg:npm/qs@6.15.0",
+   "bom-ref": "pkg:npm/qs@6.15.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "range-parser",
+   "version": "1.2.1",
+   "purl": "pkg:npm/range-parser@1.2.1",
+   "bom-ref": "pkg:npm/range-parser@1.2.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "raw-body",
+   "version": "3.0.2",
+   "purl": "pkg:npm/raw-body@3.0.2",
+   "bom-ref": "pkg:npm/raw-body@3.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "require-directory",
+   "version": "2.1.1",
+   "purl": "pkg:npm/require-directory@2.1.1",
+   "bom-ref": "pkg:npm/require-directory@2.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "require-from-string",
+   "version": "2.0.2",
+   "purl": "pkg:npm/require-from-string@2.0.2",
+   "bom-ref": "pkg:npm/require-from-string@2.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "require-in-the-middle",
+   "version": "8.0.1",
+   "purl": "pkg:npm/require-in-the-middle@8.0.1",
+   "bom-ref": "pkg:npm/require-in-the-middle@8.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "resolve-pkg-maps",
+   "version": "1.0.0",
+   "purl": "pkg:npm/resolve-pkg-maps@1.0.0",
+   "bom-ref": "pkg:npm/resolve-pkg-maps@1.0.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "rollup",
+   "version": "4.59.0",
+   "purl": "pkg:npm/rollup@4.59.0",
+   "bom-ref": "pkg:npm/rollup@4.59.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "router",
+   "version": "2.2.0",
+   "purl": "pkg:npm/router@2.2.0",
+   "bom-ref": "pkg:npm/router@2.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "safe-buffer",
+   "version": "5.2.1",
+   "purl": "pkg:npm/safe-buffer@5.2.1",
+   "bom-ref": "pkg:npm/safe-buffer@5.2.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "safer-buffer",
+   "version": "2.1.2",
+   "purl": "pkg:npm/safer-buffer@2.1.2",
+   "bom-ref": "pkg:npm/safer-buffer@2.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "send",
+   "version": "1.2.1",
+   "purl": "pkg:npm/send@1.2.1",
+   "bom-ref": "pkg:npm/send@1.2.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "serve-static",
+   "version": "2.2.1",
+   "purl": "pkg:npm/serve-static@2.2.1",
+   "bom-ref": "pkg:npm/serve-static@2.2.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "setprototypeof",
+   "version": "1.2.0",
+   "purl": "pkg:npm/setprototypeof@1.2.0",
+   "bom-ref": "pkg:npm/setprototypeof@1.2.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "shebang-command",
+   "version": "2.0.0",
+   "purl": "pkg:npm/shebang-command@2.0.0",
+   "bom-ref": "pkg:npm/shebang-command@2.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "shebang-regex",
+   "version": "3.0.0",
+   "purl": "pkg:npm/shebang-regex@3.0.0",
+   "bom-ref": "pkg:npm/shebang-regex@3.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "side-channel",
+   "version": "1.1.0",
+   "purl": "pkg:npm/side-channel@1.1.0",
+   "bom-ref": "pkg:npm/side-channel@1.1.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "side-channel-list",
+   "version": "1.0.0",
+   "purl": "pkg:npm/side-channel-list@1.0.0",
+   "bom-ref": "pkg:npm/side-channel-list@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "side-channel-map",
+   "version": "1.0.1",
+   "purl": "pkg:npm/side-channel-map@1.0.1",
+   "bom-ref": "pkg:npm/side-channel-map@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "side-channel-weakmap",
+   "version": "1.0.2",
+   "purl": "pkg:npm/side-channel-weakmap@1.0.2",
+   "bom-ref": "pkg:npm/side-channel-weakmap@1.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "siginfo",
+   "version": "2.0.0",
+   "purl": "pkg:npm/siginfo@2.0.0",
+   "bom-ref": "pkg:npm/siginfo@2.0.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "source-map-js",
+   "version": "1.2.1",
+   "purl": "pkg:npm/source-map-js@1.2.1",
+   "bom-ref": "pkg:npm/source-map-js@1.2.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "stackback",
+   "version": "0.0.2",
+   "purl": "pkg:npm/stackback@0.0.2",
+   "bom-ref": "pkg:npm/stackback@0.0.2",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "statuses",
+   "version": "2.0.2",
+   "purl": "pkg:npm/statuses@2.0.2",
+   "bom-ref": "pkg:npm/statuses@2.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "std-env",
+   "version": "3.10.0",
+   "purl": "pkg:npm/std-env@3.10.0",
+   "bom-ref": "pkg:npm/std-env@3.10.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "string-width",
+   "version": "4.2.3",
+   "purl": "pkg:npm/string-width@4.2.3",
+   "bom-ref": "pkg:npm/string-width@4.2.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "strip-ansi",
+   "version": "6.0.1",
+   "purl": "pkg:npm/strip-ansi@6.0.1",
+   "bom-ref": "pkg:npm/strip-ansi@6.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tinybench",
+   "version": "2.9.0",
+   "purl": "pkg:npm/tinybench@2.9.0",
+   "bom-ref": "pkg:npm/tinybench@2.9.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tinyexec",
+   "version": "0.3.2",
+   "purl": "pkg:npm/tinyexec@0.3.2",
+   "bom-ref": "pkg:npm/tinyexec@0.3.2",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tinypool",
+   "version": "1.1.1",
+   "purl": "pkg:npm/tinypool@1.1.1",
+   "bom-ref": "pkg:npm/tinypool@1.1.1",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tinyrainbow",
+   "version": "1.2.0",
+   "purl": "pkg:npm/tinyrainbow@1.2.0",
+   "bom-ref": "pkg:npm/tinyrainbow@1.2.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tinyspy",
+   "version": "3.0.2",
+   "purl": "pkg:npm/tinyspy@3.0.2",
+   "bom-ref": "pkg:npm/tinyspy@3.0.2",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "toidentifier",
+   "version": "1.0.1",
+   "purl": "pkg:npm/toidentifier@1.0.1",
+   "bom-ref": "pkg:npm/toidentifier@1.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tr46",
+   "version": "0.0.3",
+   "purl": "pkg:npm/tr46@0.0.3",
+   "bom-ref": "pkg:npm/tr46@0.0.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tsx",
+   "version": "4.21.0",
+   "purl": "pkg:npm/tsx@4.21.0",
+   "bom-ref": "pkg:npm/tsx@4.21.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "type-is",
+   "version": "2.0.1",
+   "purl": "pkg:npm/type-is@2.0.1",
+   "bom-ref": "pkg:npm/type-is@2.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "typescript",
+   "version": "5.9.3",
+   "purl": "pkg:npm/typescript@5.9.3",
+   "bom-ref": "pkg:npm/typescript@5.9.3",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "undici-types",
+   "version": "6.21.0",
+   "purl": "pkg:npm/undici-types@6.21.0",
+   "bom-ref": "pkg:npm/undici-types@6.21.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "unpipe",
+   "version": "1.0.0",
+   "purl": "pkg:npm/unpipe@1.0.0",
+   "bom-ref": "pkg:npm/unpipe@1.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "url-template",
+   "version": "2.0.8",
+   "purl": "pkg:npm/url-template@2.0.8",
+   "bom-ref": "pkg:npm/url-template@2.0.8",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "uuid",
+   "version": "9.0.1",
+   "purl": "pkg:npm/uuid@9.0.1",
+   "bom-ref": "pkg:npm/uuid@9.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "vary",
+   "version": "1.1.2",
+   "purl": "pkg:npm/vary@1.1.2",
+   "bom-ref": "pkg:npm/vary@1.1.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "vite",
+   "version": "5.4.21",
+   "purl": "pkg:npm/vite@5.4.21",
+   "bom-ref": "pkg:npm/vite@5.4.21",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "vite-node",
+   "version": "2.1.9",
+   "purl": "pkg:npm/vite-node@2.1.9",
+   "bom-ref": "pkg:npm/vite-node@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "vitest",
+   "version": "2.1.9",
+   "purl": "pkg:npm/vitest@2.1.9",
+   "bom-ref": "pkg:npm/vitest@2.1.9",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "web-streams-polyfill",
+   "version": "3.3.3",
+   "purl": "pkg:npm/web-streams-polyfill@3.3.3",
+   "bom-ref": "pkg:npm/web-streams-polyfill@3.3.3",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "webidl-conversions",
+   "version": "3.0.1",
+   "purl": "pkg:npm/webidl-conversions@3.0.1",
+   "bom-ref": "pkg:npm/webidl-conversions@3.0.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "whatwg-url",
+   "version": "5.0.0",
+   "purl": "pkg:npm/whatwg-url@5.0.0",
+   "bom-ref": "pkg:npm/whatwg-url@5.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "which",
+   "version": "2.0.2",
+   "purl": "pkg:npm/which@2.0.2",
+   "bom-ref": "pkg:npm/which@2.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "why-is-node-running",
+   "version": "2.3.0",
+   "purl": "pkg:npm/why-is-node-running@2.3.0",
+   "bom-ref": "pkg:npm/why-is-node-running@2.3.0",
+   "scope": "optional",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "wrap-ansi",
+   "version": "7.0.0",
+   "purl": "pkg:npm/wrap-ansi@7.0.0",
+   "bom-ref": "pkg:npm/wrap-ansi@7.0.0",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "wrappy",
+   "version": "1.0.2",
+   "purl": "pkg:npm/wrappy@1.0.2",
+   "bom-ref": "pkg:npm/wrappy@1.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "xtend",
+   "version": "4.0.2",
+   "purl": "pkg:npm/xtend@4.0.2",
+   "bom-ref": "pkg:npm/xtend@4.0.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "y18n",
+   "version": "5.0.8",
+   "purl": "pkg:npm/y18n@5.0.8",
+   "bom-ref": "pkg:npm/y18n@5.0.8",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "yaml",
+   "version": "2.8.2",
+   "purl": "pkg:npm/yaml@2.8.2",
+   "bom-ref": "pkg:npm/yaml@2.8.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "yargs",
+   "version": "17.7.2",
+   "purl": "pkg:npm/yargs@17.7.2",
+   "bom-ref": "pkg:npm/yargs@17.7.2",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "yargs-parser",
+   "version": "21.1.1",
+   "purl": "pkg:npm/yargs-parser@21.1.1",
+   "bom-ref": "pkg:npm/yargs-parser@21.1.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "zod",
+   "version": "3.25.76",
+   "purl": "pkg:npm/zod@3.25.76",
+   "bom-ref": "pkg:npm/zod@3.25.76",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "zod-to-json-schema",
+   "version": "3.25.1",
+   "purl": "pkg:npm/zod-to-json-schema@3.25.1",
+   "bom-ref": "pkg:npm/zod-to-json-schema@3.25.1",
+   "scope": "required",
+   "licenses": [
+    {
+     "expression": "ISC"
+    }
+   ]
+  }
+ ]
+}

@@ -51,16 +51,13 @@ export async function fetchWithRetry(
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
-
       const response = await fetchFn(url, {
         ...options,
         signal: controller.signal,
       });
-
-      clearTimeout(timeout);
 
       // Non-retryable client error — return immediately
       if (response.status >= 400 && response.status < 500 && response.status !== 429) {
@@ -74,6 +71,7 @@ export async function fetchWithRetry(
 
       // Retryable server error — retry if attempts remain
       if (isRetryable(response.status) && attempt < config.maxRetries) {
+        clearTimeout(timeout);
         await sleep(backoffDelay(attempt, config.baseDelayMs));
         continue;
       }
@@ -85,9 +83,12 @@ export async function fetchWithRetry(
 
       // Timeout or network error — retry if attempts remain
       if (attempt < config.maxRetries) {
+        clearTimeout(timeout);
         await sleep(backoffDelay(attempt, config.baseDelayMs));
         continue;
       }
+    } finally {
+      clearTimeout(timeout);
     }
   }
 

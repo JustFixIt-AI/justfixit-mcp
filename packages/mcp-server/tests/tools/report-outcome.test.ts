@@ -76,7 +76,7 @@ describe("justfixit_report_outcome", () => {
   });
 
   it("works without execution_time_seconds", async () => {
-    const { execution_time_seconds, ...input } = validInput;
+    const { execution_time_seconds: _omitted, ...input } = validInput;
     const result = await handleReportOutcome(
       input,
       testConfig(),

@@ -20,6 +20,7 @@ import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { loadConfig, isLoopbackAddress, type ServerConfig } from "./config.js";
 import { RateLimiter } from "./auth.js";
+import { captureMcpError } from "./observability.js";
 
 import { handleDiagnose } from "./tools/diagnose.js";
 import { handleGetFix } from "./tools/get-fix.js";
@@ -33,8 +34,9 @@ import { handleHealth } from "./tools/health.js";
 export function createServer(
   config: ServerConfig = loadConfig(),
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
+  sharedRateLimiter?: RateLimiter,
 ) {
-  const rateLimiter = new RateLimiter(config.rateLimitPerMinute);
+  const rateLimiter = sharedRateLimiter ?? new RateLimiter(config.rateLimitPerMinute);
 
   const server = new McpServer({
     name: "justfixit",
@@ -334,6 +336,23 @@ export function validateTlsRequirement(config: ServerConfig): void {
   }
 }
 
+/** Hard cap on concurrent stateful MCP HTTP sessions. */
+export const MAX_ACTIVE_SESSIONS = 1000;
+
+/** A session with no request for this long is closed and evicted. */
+export const MCP_SESSION_IDLE_TTL_MS = 15 * 60_000;
+
+/** How often the idle-session sweep runs. */
+export const MCP_SESSION_SWEEP_INTERVAL_MS = 60_000;
+
+/**
+ * At the session cap, the least-recently-used session may be evicted to admit a
+ * new `initialize`, but only if it has been idle at least this long. A flood of
+ * unused sessions therefore cannot lock out new clients for longer than this, and
+ * a session that keeps sending requests is never the one evicted.
+ */
+export const MCP_SESSION_MIN_IDLE_BEFORE_EVICTION_MS = 60_000;
+
 /**
  * Start the MCP server with Streamable HTTP transport.
  *
@@ -354,80 +373,260 @@ export async function startHttpServer(
 
   const { server: mcpServer, rateLimiter } = createServer(config, fetchFn);
 
+  // Primary transport for stateless mode (enableSessions=false) and backward-compatible handle.
   const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: config.enableSessions ? () => randomUUID() : undefined,
+    sessionIdGenerator: undefined,
   });
 
-  await mcpServer.connect(transport);
+  if (!config.enableSessions) {
+    await mcpServer.connect(transport);
+  }
+
+  // Per-session transports when enableSessions=true so concurrent and sequential
+  // MCP clients each get an isolated StreamableHTTPServerTransport session.
+  const sessions = new Map<
+    string,
+    { server: McpServer; transport: StreamableHTTPServerTransport; lastSeen: number }
+  >();
+
+  /** Removes a session from the table and closes its transport (best effort). */
+  const evictSession = (sid: string): void => {
+    const entry = sessions.get(sid);
+    if (!entry) return;
+    sessions.delete(sid);
+    entry.transport.close().catch(() => {
+      /* already closed */
+    });
+  };
+
+  /** Evicts every session idle for longer than `MCP_SESSION_IDLE_TTL_MS`. */
+  const sweepIdleSessions = (now: number = Date.now()): void => {
+    for (const [sid, entry] of sessions) {
+      if (now - entry.lastSeen > MCP_SESSION_IDLE_TTL_MS) {
+        evictSession(sid);
+      }
+    }
+  };
+
+  /** Marks a session as active. */
+  const touchSession = (sid: string): void => {
+    const entry = sessions.get(sid);
+    if (entry) entry.lastSeen = Date.now();
+  };
+
+  const sweepTimer = config.enableSessions
+    ? setInterval(() => sweepIdleSessions(), MCP_SESSION_SWEEP_INTERVAL_MS)
+    : undefined;
+  sweepTimer?.unref?.();
 
   const useTls = !!config.tls;
   const protocol = useTls ? "https" : "http";
 
   const requestHandler = async (req: IncomingMessage, res: ServerResponse) => {
-    const url = new URL(req.url ?? "/", `${protocol}://${req.headers.host ?? "localhost"}`);
+    try {
+      const url = new URL(req.url ?? "/", `${protocol}://${req.headers.host ?? "localhost"}`);
 
-    // CORS preflight
-    if (req.method === "OPTIONS") {
-      setCorsHeaders(res, req);
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    // Health check endpoint
-    if (url.pathname === "/health") {
-      setCorsHeaders(res, req);
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ status: "ok", transport: protocol, sessionId: transport.sessionId ?? null }));
-      return;
-    }
-
-    // MCP endpoint — delegate to StreamableHTTPServerTransport
-    if (url.pathname === "/mcp") {
-      setCorsHeaders(res, req);
-
-      // Parse body for POST requests
-      if (req.method === "POST") {
-        // SECURITY: Limit request body to 1 MB to prevent memory exhaustion DoS.
-        const MAX_BODY_BYTES = 1_048_576;
-        const chunks: Buffer[] = [];
-        let totalBytes = 0;
-        let aborted = false;
-        for await (const chunk of req) {
-          const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-          totalBytes += buf.length;
-          if (totalBytes > MAX_BODY_BYTES) {
-            aborted = true;
-            break;
-          }
-          chunks.push(buf);
-        }
-        if (aborted) {
-          res.writeHead(413, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Request body too large (max 1 MB)" }));
-          return;
-        }
-        const bodyStr = Buffer.concat(chunks).toString("utf-8");
-        let parsedBody: unknown;
-        try {
-          parsedBody = JSON.parse(bodyStr);
-        } catch {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Invalid JSON" }));
-          return;
-        }
-        await transport.handleRequest(req, res, parsedBody);
-      } else {
-        // GET and DELETE are handled by the transport directly
-        await transport.handleRequest(req, res);
+      // CORS preflight
+      if (req.method === "OPTIONS") {
+        setCorsHeaders(res, req);
+        res.writeHead(204);
+        res.end();
+        return;
       }
-      return;
-    }
 
-    // 404 for all other paths
-    setCorsHeaders(res, req);
-    res.writeHead(404, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "Not found" }));
+      // Health check endpoint
+      if (url.pathname === "/health") {
+        setCorsHeaders(res, req);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            status: "ok",
+            transport: protocol,
+            sessionId: transport.sessionId ?? null,
+            activeSessions: sessions.size,
+          }),
+        );
+        return;
+      }
+
+      // MCP endpoint — delegate to StreamableHTTPServerTransport
+      if (url.pathname === "/mcp") {
+        setCorsHeaders(res, req);
+
+        const rawSessionHeader = req.headers["mcp-session-id"];
+        const sessionId =
+          typeof rawSessionHeader === "string" ? rawSessionHeader.trim() : undefined;
+
+        // Parse body for POST requests
+        if (req.method === "POST") {
+          // SECURITY: Limit request body to 1 MB to prevent memory exhaustion DoS.
+          const MAX_BODY_BYTES = 1_048_576;
+          const chunks: Buffer[] = [];
+          let totalBytes = 0;
+          let aborted = false;
+          for await (const chunk of req) {
+            const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+            totalBytes += buf.length;
+            if (totalBytes > MAX_BODY_BYTES) {
+              aborted = true;
+              break;
+            }
+            chunks.push(buf);
+          }
+          if (aborted) {
+            res.writeHead(413, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Request body too large (max 1 MB)" }));
+            return;
+          }
+          const bodyStr = Buffer.concat(chunks).toString("utf-8");
+          let parsedBody: unknown;
+          try {
+            parsedBody = JSON.parse(bodyStr);
+          } catch {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Invalid JSON" }));
+            return;
+          }
+
+          if (!config.enableSessions) {
+            await transport.handleRequest(req, res, parsedBody);
+            return;
+          }
+
+          if (sessionId) {
+            sweepIdleSessions();
+            const existing = sessions.get(sessionId);
+            if (!existing) {
+              res.writeHead(404, { "Content-Type": "application/json" });
+              res.end(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  error: { code: -32001, message: "Session not found" },
+                  id: null,
+                }),
+              );
+              return;
+            }
+            touchSession(sessionId);
+            await existing.transport.handleRequest(req, res, parsedBody);
+            touchSession(sessionId);
+            return;
+          }
+
+          // New stateful session (e.g. initialize): enforce session cap and share
+          // the server-wide rateLimiter (no per-session RateLimiter timer leaks).
+          // Idle TTL sweep first; then, at the cap, evict the least-recently-used
+          // session if it has been idle long enough (unused-session floods expire).
+          const now = Date.now();
+          sweepIdleSessions(now);
+          if (sessions.size >= MAX_ACTIVE_SESSIONS) {
+            let lruId: string | undefined;
+            let lruSeen = Number.POSITIVE_INFINITY;
+            for (const [sid, entry] of sessions) {
+              if (entry.lastSeen < lruSeen) {
+                lruSeen = entry.lastSeen;
+                lruId = sid;
+              }
+            }
+            if (lruId !== undefined && now - lruSeen >= MCP_SESSION_MIN_IDLE_BEFORE_EVICTION_MS) {
+              evictSession(lruId);
+            }
+          }
+          if (sessions.size >= MAX_ACTIVE_SESSIONS) {
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                error: { code: -32000, message: "Maximum concurrent sessions reached" },
+                id: null,
+              }),
+            );
+            return;
+          }
+
+          const isInitRequest =
+            parsedBody &&
+            typeof parsedBody === "object" &&
+            !Array.isArray(parsedBody) &&
+            (parsedBody as Record<string, unknown>).method === "initialize";
+          if (!isInitRequest) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                error: { code: -32000, message: "Missing mcp-session-id header for non-initialize request" },
+                id: null,
+              }),
+            );
+            return;
+          }
+
+          const sessionServer = createServer(config, fetchFn, rateLimiter).server;
+          const sessionTransport = new StreamableHTTPServerTransport({
+            sessionIdGenerator: () => randomUUID(),
+            onsessioninitialized: (sid) => {
+              sessions.set(sid, {
+                server: sessionServer,
+                transport: sessionTransport,
+                lastSeen: Date.now(),
+              });
+            },
+          });
+          sessionTransport.onclose = () => {
+            if (sessionTransport.sessionId) {
+              sessions.delete(sessionTransport.sessionId);
+            }
+          };
+          await sessionServer.connect(sessionTransport);
+          await sessionTransport.handleRequest(req, res, parsedBody);
+          if (!sessionTransport.sessionId) {
+            await sessionTransport.close();
+          }
+          return;
+        }
+
+        // GET and DELETE
+        if (!config.enableSessions) {
+          await transport.handleRequest(req, res);
+          return;
+        }
+
+        if (!sessionId || !sessions.has(sessionId)) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              error: { code: -32001, message: "Session not found" },
+              id: null,
+            }),
+          );
+          return;
+        }
+
+        const existing = sessions.get(sessionId)!;
+        touchSession(sessionId);
+        // A long-lived GET (SSE) stream counts as activity again when it closes.
+        res.once("close", () => touchSession(sessionId));
+        await existing.transport.handleRequest(req, res);
+        if (req.method === "DELETE") {
+          sessions.delete(sessionId);
+        }
+        return;
+      }
+
+      // 404 for all other paths
+      setCorsHeaders(res, req);
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Not found" }));
+    } catch (err) {
+      captureMcpError(err, { path: req.url ?? "/", method: req.method ?? "UNKNOWN" });
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Internal server error" }));
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
   };
 
   let httpServer: Server;
@@ -455,6 +654,12 @@ export async function startHttpServer(
   }
 
   const close = async () => {
+    if (sweepTimer) clearInterval(sweepTimer);
+    for (const { transport: sessionTransport } of sessions.values()) {
+      await sessionTransport.close();
+    }
+    sessions.clear();
+    rateLimiter.destroy();
     await transport.close();
     await new Promise<void>((resolve, reject) => {
       httpServer.close((err) => (err ? reject(err) : resolve()));

@@ -3,9 +3,9 @@
  "inventory_stage": "final",
  "target": "mcp",
  "github_repo": "JustFixIt-AI/justfixit-mcp",
- "source_commit": "7566fd562d3969eef6df083022b5a21d291daa51",
+ "source_commit": "3a2a632cccfc2069b88f28c6687580df3d9e329e",
  "exporter": {
-  "commit": "7566fd562d3969eef6df083022b5a21d291daa51",
+  "commit": "3a2a632cccfc2069b88f28c6687580df3d9e329e",
   "dirty": false,
   "inputs_sha256": {
    "allow-refs.json": "253c0cca187e1a035dc930c4701c0a3131ae3d1dead2329777c044e9bdd13774",
@@ -53,10 +53,10 @@
   "CONTRIBUTING.md": "682182811aabc60197e427cd3174d779d40fdfea6c20b784606ee7a9f405dfa5",
   "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "NOTICE": "25139c8090eeda73ff35108ba55cf10d81c762d199b54c32f708dd9a49836cb5",
-  "README.md": "4c9e11fcb2f02e3a8248f3a8c9f45739e2773e56197f2037815946f45d5b31b4",
+  "README.md": "7386fb75fb550fa742b7c8d6c5c4eb1712c63c650ede706834a3c36212594f1b",
   "THIRD_PARTY_NOTICES.md": "e89ccb4bfa2e9e4275ad9e01d84b1a3ef7fe8b28519a6436be0b4acaeee30c4e",
   "TRADEMARKS.md": "fc5856ce1cba5c06e8a6871a745cafe902f2f692f2074ecdd485af19a2e28522",
-  "docs/ARCHITECTURE.md": "212a923a49097470eb34a44e6f41abfa42148855719bbda1da302a74aaaeef6e",
+  "docs/ARCHITECTURE.md": "5561c2c2f2d64c1acf1f8b08e2779f4258efe2a7037b08434fe971b254b334a9",
   "docs/public/CONTRIBUTING.md": "128e9064760a0b7abf7b5a8e3494a2c83f40f88cdb80b75b649b41d32332f632",
   "docs/public/DEVELOP_JFX.md": "fbefde36839f569de5246d707f2475d708bcfcfef6ac56aad00293d840ac313a",
   "docs/public/INSTALL.md": "5ba22b8cce727fbec517d5bb817a8ce80388253a28b5ba0192099b5f4084f6b5",
@@ -125,7 +125,7 @@
   "packages/shared-types/tsconfig.json": "e89e8505cc8524155edad41d1aa87f12e9d935fcb6ac093fea496dd7fa8fadab",
   "pnpm-lock.yaml": "572aa1868b2bfba1ff9912c8ddbdd3176be605b893bdfbabb945932d67fd31f1",
   "pnpm-workspace.yaml": "e548c4e431ea36999721dadc69b2c68365cb28213b19793303cfe14a21e98a07",
-  "sbom.cdx.json": "36e41993dcdd62288b723eb72870608ec7c843451f78b6d591c0186187704ea5",
+  "sbom.cdx.json": "f0abcd0e42c242b17376eac4fd505bc49ce7d5cfccf67a2a40ab9ab1dc246e21",
   "tsconfig.base.json": "0bc9378adc8ee5c9f0974e77ae073b53ae1330e28c7b81901bd845655d95f2a4"
  },
  "checks": {
@@ -135,7 +135,7 @@
   "gitleaks": "pass"
  },
  "finalizer": {
-  "commit": "7566fd562d3969eef6df083022b5a21d291daa51",
+  "commit": "3a2a632cccfc2069b88f28c6687580df3d9e329e",
   "dirty": false,
   "inputs_sha256": {
    "allow-refs.json": "253c0cca187e1a035dc930c4701c0a3131ae3d1dead2329777c044e9bdd13774",

@@ -1,13 +1,15 @@
 /**
- * Tests for justfixit_execute_fix tool handler.
+ * Tests for justfixit_execute_fix tool handler (`BUG-050` / `#90`).
  *
- * Tests cover three consent paths:
- * 1. MCP elicitation (user approves via consent dialog)
- * 2. MCP elicitation (user declines/cancels)
- * 3. Legacy boolean fallback (non-MCP callers)
+ * Verifies fail-closed consent enforcement:
+ * 1. MCP elicitation accepted (confirm_execution === true) -> executes
+ * 2. MCP elicitation declined / cancelled / unchecked -> rejected, zero API calls
+ * 3. MCP elicitation unavailable (undefined) even with user_confirmed: true -> rejected fail-closed
+ * 4. MCP elicitation throws even with user_confirmed: true -> rejected fail-closed
+ * 5. Input validation, auth, rate limiting, network/timeout, confirmation_token forwarding
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { handleExecuteFix, type ElicitConsentFn } from "../../src/tools/execute-fix.js";
 import {
   testConfig,
@@ -60,14 +62,9 @@ describe("justfixit_execute_fix", () => {
     package_version: "1.0.0",
   };
 
-  const legacyInput = {
-    ...baseInput,
-    user_confirmed: true,
-  };
+  // ── MCP Elicitation: fail-closed consent enforcement ───────────
 
-  // ── MCP Elicitation: user approves ─────────────────────────────
-
-  describe("MCP elicitation consent", () => {
+  describe("MCP elicitation consent (fail-closed, #90)", () => {
     it("executes when user approves via elicitation", async () => {
       const result = await handleExecuteFix(
         baseInput,
@@ -85,11 +82,12 @@ describe("justfixit_execute_fix", () => {
     });
 
     it("rejects when user accepts dialog but does not check confirm box", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
         baseInput,
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, {}),
+        fetchSpy,
         undefined,
         mockElicitAcceptUnchecked(),
       );
@@ -97,14 +95,16 @@ describe("justfixit_execute_fix", () => {
       expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
       expect(data.error).toContain("did not confirm");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it("rejects when user declines", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
         baseInput,
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, {}),
+        fetchSpy,
         undefined,
         mockElicitDecline(),
       );
@@ -112,14 +112,16 @@ describe("justfixit_execute_fix", () => {
       expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
       expect(data.error).toContain("declined");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it("rejects when user cancels", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
         baseInput,
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, {}),
+        fetchSpy,
         undefined,
         mockElicitCancel(),
       );
@@ -127,29 +129,34 @@ describe("justfixit_execute_fix", () => {
       expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
       expect(data.error).toContain("cancelled");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("falls back to legacy boolean when elicitation throws and user_confirmed is true", async () => {
+    it("fails closed when elicitation throws even if caller asserts user_confirmed: true", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
         { ...baseInput, user_confirmed: true },
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, executeApiResponse),
+        fetchSpy,
         undefined,
         mockElicitError("Client does not support elicitation"),
       );
 
-      expect(result.isError).toBeUndefined();
+      expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
-      expect(data.execution_id).toBe("exec_001");
+      expect(data.error).toContain("elicitation failed");
+      expect(data.error).toContain("out-of-band human approval");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("rejects when elicitation throws and user_confirmed is not provided", async () => {
+    it("fails closed when elicitation throws and user_confirmed is omitted", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
         baseInput,
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, {}),
+        fetchSpy,
         undefined,
         mockElicitError("Client does not support elicitation"),
       );
@@ -157,50 +164,40 @@ describe("justfixit_execute_fix", () => {
       expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
       expect(data.error).toContain("consent could not be obtained");
-    });
-  });
-
-  // ── Legacy boolean consent (backward compat) ──────────────────
-
-  describe("legacy boolean consent", () => {
-    it("executes when user_confirmed is true (no elicitation)", async () => {
-      const result = await handleExecuteFix(
-        legacyInput,
-        testConfig(),
-        testRateLimiter(),
-        mockFetch(200, executeApiResponse),
-      );
-
-      expect(result.isError).toBeUndefined();
-      const data = JSON.parse(result.content[0].text);
-      expect(data.execution_id).toBe("exec_001");
-      expect(data.status).toBe("completed");
+      expect(data.error).toContain("out-of-band human approval");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("rejects when user_confirmed is false (no elicitation)", async () => {
+    it("fails closed when elicit function is absent even if caller asserts user_confirmed: true", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
       const result = await handleExecuteFix(
-        { ...baseInput, user_confirmed: false },
+        { ...baseInput, user_confirmed: true },
         testConfig(),
         testRateLimiter(),
-        mockFetch(200, {}),
+        fetchSpy,
       );
 
       expect(result.isError).toBe(true);
       const data = JSON.parse(result.content[0].text);
-      expect(data.error).toContain("user consent is required");
+      expect(data.error).toContain("elicitation is unavailable");
+      expect(data.error).toContain("out-of-band human approval");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("rejects when user_confirmed is missing (no elicitation)", async () => {
-      const result = await handleExecuteFix(
-        baseInput,
-        testConfig(),
-        testRateLimiter(),
-        mockFetch(200, {}),
-      );
-
-      expect(result.isError).toBe(true);
-      const data = JSON.parse(result.content[0].text);
-      expect(data.error).toContain("user consent is required");
+    it("fails closed when elicit function is absent and user_confirmed is false or missing", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
+      for (const payload of [{ ...baseInput, user_confirmed: false }, baseInput]) {
+        const result = await handleExecuteFix(
+          payload,
+          testConfig(),
+          testRateLimiter(),
+          fetchSpy,
+        );
+        expect(result.isError).toBe(true);
+        const data = JSON.parse(result.content[0].text);
+        expect(data.error).toContain("out-of-band human approval");
+      }
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -213,6 +210,8 @@ describe("justfixit_execute_fix", () => {
         testConfig(),
         testRateLimiter(),
         mockFetch(200, {}),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -224,6 +223,8 @@ describe("justfixit_execute_fix", () => {
         testConfig(),
         testRateLimiter(),
         mockFetch(200, {}),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -231,10 +232,12 @@ describe("justfixit_execute_fix", () => {
 
     it("rejects empty package_id", async () => {
       const result = await handleExecuteFix(
-        { package_id: "", package_version: "1.0.0", user_confirmed: true },
+        { package_id: "", package_version: "1.0.0" },
         testConfig(),
         testRateLimiter(),
         mockFetch(200, {}),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -246,10 +249,12 @@ describe("justfixit_execute_fix", () => {
   describe("auth and rate limiting", () => {
     it("rejects with invalid API key", async () => {
       const result = await handleExecuteFix(
-        legacyInput,
+        baseInput,
         testConfig({ apiKey: "" }),
         testRateLimiter(),
         mockFetch(200, {}),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -257,10 +262,12 @@ describe("justfixit_execute_fix", () => {
 
     it("handles 401 from API", async () => {
       const result = await handleExecuteFix(
-        legacyInput,
+        baseInput,
         testConfig(),
         testRateLimiter(),
         mockFetch(401, {}),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -274,10 +281,12 @@ describe("justfixit_execute_fix", () => {
   describe("network errors", () => {
     it("handles network error", async () => {
       const result = await handleExecuteFix(
-        legacyInput,
+        baseInput,
         testConfig(),
         testRateLimiter(),
         mockFetchNetworkError("ECONNREFUSED"),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -285,10 +294,12 @@ describe("justfixit_execute_fix", () => {
 
     it("handles timeout", async () => {
       const result = await handleExecuteFix(
-        legacyInput,
+        baseInput,
         testConfig(),
         testRateLimiter(),
         mockFetchTimeout(),
+        undefined,
+        mockElicitAccept(),
       );
 
       expect(result.isError).toBe(true);
@@ -332,35 +343,6 @@ describe("justfixit_execute_fix", () => {
       expect(capturedBody?.agent_id).toBeDefined();
     });
 
-    it("sends consent_method=legacy_boolean to API when boolean used", async () => {
-      let capturedBody: Record<string, unknown> | null = null;
-      let capturedUrl = "";
-      const recordingFetch = (async (url: unknown, init: { body: string }) => {
-        capturedUrl = String(url);
-        capturedBody = JSON.parse(init.body) as Record<string, unknown>;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => executeApiResponse,
-          text: async () => JSON.stringify(executeApiResponse),
-        };
-      }) as unknown as typeof globalThis.fetch;
-
-      await handleExecuteFix(
-        legacyInput,
-        testConfig(),
-        testRateLimiter(),
-        recordingFetch,
-      );
-
-      expect(capturedUrl).toContain("/api/v1/fix/execute");
-      expect(capturedBody?.consent_method).toBe("legacy_boolean");
-      expect(capturedBody?.consent_timestamp).toBeDefined();
-      expect(capturedBody?.version).toBe("1.0.0");
-      expect(capturedBody?.user_confirmed).toBe(true);
-      expect(capturedBody?.agent_id).toBeDefined();
-    });
-
     it("forwards confirmation_token to API and redacts it from audit logs (#206)", async () => {
       const { AuditLog } = await import("../../src/audit.js");
       const audit = new AuditLog();
@@ -395,10 +377,12 @@ describe("justfixit_execute_fix", () => {
 
     it("rejects malformed confirmation_token containing injection characters", async () => {
       const result = await handleExecuteFix(
-        { ...baseInput, confirmation_token: "bad\r\ntoken", user_confirmed: true },
+        { ...baseInput, confirmation_token: "bad\r\ntoken" },
         testConfig(),
         testRateLimiter(),
         mockFetch(200, executeApiResponse),
+        undefined,
+        mockElicitAccept(),
       );
       expect(result.isError).toBe(true);
     });

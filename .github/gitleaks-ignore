@@ -1,0 +1,7 @@
+# Reviewed gitleaks findings for JustFixIt-AI/justfixit-mcp.
+# One entry per finding as repo-relative "path:rule:line" (line-pinned on purpose:
+# if a line moves or changes, the finding reappears and must be re-reviewed).
+# Never add an entry for a real credential; remove real credentials from source instead.
+#
+# Synthetic placeholder API key in MCP unit test helpers (contains "test" and "1234")
+packages/mcp-server/tests/helpers.ts:generic-api-key:13

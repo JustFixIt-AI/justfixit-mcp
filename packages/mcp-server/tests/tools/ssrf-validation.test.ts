@@ -318,6 +318,7 @@ describe("health metric injection prevention", () => {
 describe("config API URL allowlist (SSRF prevention)", () => {
   it.each([
     "https://evil.com/steal", "https://company.example", "http://api.justfixit.ai/api",
+    "http://0.0.0.0:8080", "http://[::]:8080", "https://169.254.169.254",
     "not-a-url", "", "ftp://localhost:8080", "ws://127.0.0.1:8080",
     "https://user:password@api.justfixit.ai", "http://user:password@localhost:8080",
   ])("rejects an explicit invalid endpoint without selecting another origin: %s", (url) => {
@@ -326,7 +327,7 @@ describe("config API URL allowlist (SSRF prevention)", () => {
 
   it.each([
     "https://api.justfixit.ai", "https://api.staging.justfixit.ai", "https://api.dev.justfixit.ai",
-    "http://localhost:8080", "http://127.0.0.1:8080", "http://0.0.0.0:8080",
+    "http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080",
   ])("preserves the existing allowed endpoint %s", (url) => {
     expect(validateApiUrl(url)).toBe(url);
   });
@@ -335,8 +336,9 @@ describe("config API URL allowlist (SSRF prevention)", () => {
     expect(validateApiUrl("http://localhost:8080/base///")).toBe("http://localhost:8080/base");
   });
 
-  it("retains the hosted default only when the setting is omitted", () => {
-    expect(loadConfig({}).apiUrl).toBe("https://api.justfixit.ai");
+  it("fails closed when JUSTFIXIT_API_URL is omitted unless JUSTFIXIT_USE_HOSTED_API=true", () => {
+    expect(() => loadConfig({})).toThrow(/Missing JUSTFIXIT_API_URL/);
+    expect(loadConfig({ JUSTFIXIT_USE_HOSTED_API: "true" }).apiUrl).toBe("https://api.justfixit.ai");
   });
 
   it.each(["", "not-a-url", "https://company.example"])("fails startup for explicit invalid config %j", (apiUrl) => {

@@ -151,6 +151,7 @@ describe("validateTlsRequirement", () => {
 describe("loadConfig TLS environment variables", () => {
   it("returns no TLS config when env vars are unset", () => {
     const config = loadConfig({
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
       JUSTFIXIT_API_KEY: "test",
     });
     expect(config.tls).toBeUndefined();
@@ -158,6 +159,7 @@ describe("loadConfig TLS environment variables", () => {
 
   it("returns no TLS config when only cert is set", () => {
     const config = loadConfig({
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
       JUSTFIXIT_API_KEY: "test",
       JUSTFIXIT_TLS_CERT: "/path/to/cert.pem",
     });
@@ -166,6 +168,7 @@ describe("loadConfig TLS environment variables", () => {
 
   it("returns no TLS config when only key is set", () => {
     const config = loadConfig({
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
       JUSTFIXIT_API_KEY: "test",
       JUSTFIXIT_TLS_KEY: "/path/to/key.pem",
     });
@@ -174,6 +177,7 @@ describe("loadConfig TLS environment variables", () => {
 
   it("returns TLS config when both cert and key are set", () => {
     const config = loadConfig({
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
       JUSTFIXIT_API_KEY: "test",
       JUSTFIXIT_TLS_CERT: "/path/to/cert.pem",
       JUSTFIXIT_TLS_KEY: "/path/to/key.pem",

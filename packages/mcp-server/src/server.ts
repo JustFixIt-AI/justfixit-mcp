@@ -671,8 +671,10 @@ export async function startHttpServer(
 
 // ─── Stdio transport: main entry point ───────────────────────────
 
-async function main() {
-  const config = loadConfig();
+/**
+ * Start the MCP server over stdio using validated environment configuration.
+ */
+export async function startStdioServer(config: ServerConfig = loadConfig()): Promise<void> {
   const { server } = createServer(config);
 
   const transport = new StdioServerTransport();
@@ -690,7 +692,7 @@ const isMain =
   (process.argv[1].endsWith("/server.js") || process.argv[1].endsWith("/server.ts"));
 
 if (isMain) {
-  main().catch((err) => {
+  startStdioServer().catch((err) => {
     console.error("[justfixit] Fatal error:", err);
     process.exit(1);
   });

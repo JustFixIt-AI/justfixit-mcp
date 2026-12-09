@@ -1,7 +1,18 @@
 /**
  * @justfixit/mcp-server — Server configuration
  *
- * Environment-based configuration supporting local and cloud deployment modes.
+ * Environment-based configuration supporting local, self-hosted, and hosted
+ * cloud deployment modes with fail-closed API destination validation.
+ *
+ * Security invariants:
+ * - `JUSTFIXIT_API_URL` is required explicitly; unset config refuses to default
+ *   silently to the hosted JustFixIt API unless `JUSTFIXIT_USE_HOSTED_API=true`
+ *   is explicitly set (`BUG-051` / `#92`).
+ * - Destination hostnames are validated against a strict allowlist plus optional
+ *   operator-configured `JUSTFIXIT_ALLOWED_API_HOSTS`. Unspecified addresses
+ *   (`0.0.0.0`, `::`), cloud metadata / link-local endpoints, wildcards, and
+ *   embedded URL credentials (`user:pass@host`) are rejected fail-closed, and
+ *   all off-loopback hosts require `https:` (`BUG-051` / `#93`).
  */
 
 import { MAX_AUTOMATIC_RETRIES } from "./retry.js";
@@ -46,8 +57,10 @@ export interface ServerConfig {
   tls?: TlsConfig;
 }
 
-const DEFAULTS: Omit<ServerConfig, "apiKey"> = {
-  apiUrl: "https://api.justfixit.ai",
+/** Explicit opt-in hosted API origin used only when `JUSTFIXIT_USE_HOSTED_API=true`. */
+export const HOSTED_API_URL = "https://api.justfixit.ai";
+
+const DEFAULTS: Omit<ServerConfig, "apiKey" | "apiUrl"> = {
   mode: "local",
   logLevel: "info",
   requestTimeoutMs: 30_000,
@@ -64,24 +77,178 @@ const DEFAULTS: Omit<ServerConfig, "apiKey"> = {
 };
 
 /**
- * SECURITY: Allowlisted API URL hostnames to prevent SSRF (CVE-2026-26118 pattern).
- * The MCP server sends Bearer tokens to config.apiUrl — if an attacker controls
- * the URL, they receive the API key. Only trusted hostnames are permitted.
+ * SECURITY: Built-in allowlisted API URL hostnames to prevent SSRF (CVE-2026-26118 pattern).
+ * The MCP server sends Bearer tokens to `config.apiUrl` — if an attacker controls
+ * the URL, they receive the API key. Unspecified bind addresses (`0.0.0.0`, `::`)
+ * are explicitly excluded; operators targeting self-hosted HTTPS backends add
+ * hostnames via `JUSTFIXIT_ALLOWED_API_HOSTS`.
  */
-const ALLOWED_API_HOSTS = [
+const ALLOWED_API_HOSTS: readonly string[] = [
   "api.justfixit.ai",
   "api.staging.justfixit.ai",
   "api.dev.justfixit.ai",
   "localhost",
   "127.0.0.1",
-  "0.0.0.0",
+  "::1",
 ];
+
+const FORBIDDEN_API_HOSTNAMES = new Set<string>([
+  "0.0.0.0",
+  "::",
+  "0:0:0:0:0:0:0:0",
+  "::ffff:0:0",
+  "::ffff:0.0.0.0",
+  "169.254.169.254",
+  "fd00:ec2::254",
+  "metadata",
+  "metadata.google.internal",
+  "metadata.goog",
+  "metadata.azure.com",
+  "instance-data",
+]);
+
+const IPV4_UNSPECIFIED_NET_RE = /^0\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+const IPV4_LINK_LOCAL_RE = /^169\.254\.\d{1,3}\.\d{1,3}$/;
+const IPV6_LINK_LOCAL_RE = /^fe[89ab][0-9a-f]:/i;
+const IPV4_MAPPED_LINK_LOCAL_RE = /^::ffff:(?:169\.254\.\d{1,3}\.\d{1,3}|a9fe:[0-9a-f]{1,4})$/i;
+
+function isAlibabaImdsIpv4(hostname: string): boolean {
+  const parts = hostname.split(".");
+  return (
+    parts.length === 4 &&
+    parts[0] === "100" &&
+    parts[1] === "100" &&
+    parts[2] === "100" &&
+    parts[3] === "200"
+  );
+}
+
+function normalizeHostname(raw: string): string {
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+function isForbiddenApiHost(hostname: string): boolean {
+  const normalized = normalizeHostname(hostname);
+  return (
+    FORBIDDEN_API_HOSTNAMES.has(normalized) ||
+    isAlibabaImdsIpv4(normalized) ||
+    IPV4_UNSPECIFIED_NET_RE.test(normalized) ||
+    IPV4_LINK_LOCAL_RE.test(normalized) ||
+    IPV6_LINK_LOCAL_RE.test(normalized) ||
+    IPV4_MAPPED_LINK_LOCAL_RE.test(normalized)
+  );
+}
+
+/**
+ * Parse and validate the comma-separated `JUSTFIXIT_ALLOWED_API_HOSTS` operator
+ * allowlist.
+ *
+ * Normalizes hostnames to lowercase and fails closed on empty tokens, wildcards
+ * (`*`), URLs/paths/ports/userinfo, unspecified addresses (`0.0.0.0`, `::`), and
+ * cloud metadata / link-local hosts.
+ *
+ * @param raw Raw value of `JUSTFIXIT_ALLOWED_API_HOSTS`.
+ * @returns Deduplicated array of normalized lowercase hostnames.
+ * @throws Error without echoing secret-bearing values when any entry is invalid.
+ */
+export function parseAllowedApiHosts(raw: string | undefined): string[] {
+  if (raw === undefined || raw.trim() === "") {
+    return [];
+  }
+
+  const hosts: string[] = [];
+  const seen = new Set<string>();
+
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: empty hostname entry in comma-separated list",
+      );
+    }
+    if (trimmed.includes("*")) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: wildcard hostnames are not permitted",
+      );
+    }
+    if (/[\s/@?#\\]/.test(trimmed)) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: expected bare hostnames without schemes, paths, or credentials",
+      );
+    }
+
+    const colonCount = (trimmed.match(/:/g) ?? []).length;
+    let urlInput: string;
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      urlInput = `https://${trimmed}`;
+    } else if (colonCount >= 2) {
+      urlInput = `https://[${trimmed}]`;
+    } else if (colonCount === 1) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: hostnames must not include port numbers",
+      );
+    } else {
+      urlInput = `https://${trimmed}`;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(urlInput);
+    } catch {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: contains a malformed hostname",
+      );
+    }
+
+    if (parsed.port !== "" || parsed.username !== "" || parsed.password !== "" || parsed.pathname !== "/") {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: expected bare hostnames only",
+      );
+    }
+
+    const normalized = normalizeHostname(parsed.hostname);
+    if (!normalized || normalized.endsWith(".")) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: contains a malformed hostname",
+      );
+    }
+    if (isForbiddenApiHost(normalized)) {
+      throw new Error(
+        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: unspecified or private metadata hostnames are not permitted",
+      );
+    }
+
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      hosts.push(normalized);
+    }
+  }
+
+  return hosts;
+}
 
 /**
  * Validate the explicit API destination before sending authentication tokens.
  * Invalid configuration throws instead of silently selecting another origin.
+ *
+ * Security invariants:
+ * - Rejects embedded URL credentials (`user:pass@host`).
+ * - Unconditionally rejects `0.0.0.0`, `::`, and cloud metadata / link-local hosts.
+ * - Off-loopback hosts (including custom hosts in `extraAllowedHosts`) MUST use `https:`.
+ * - Loopback hosts (`localhost`, `127.0.0.1`, `::1`) allow `http:` or `https:`.
+ *
+ * @param url Explicit API endpoint URL.
+ * @param extraAllowedHosts Optional validated operator allowlist hostnames.
+ * @returns Normalized URL with trailing slashes removed.
  */
-export function validateApiUrl(url: string): string {
+export function validateApiUrl(
+  url: string,
+  extraAllowedHosts: readonly string[] = [],
+): string {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -89,37 +256,72 @@ export function validateApiUrl(url: string): string {
     throw new Error("Invalid JUSTFIXIT_API_URL: expected an absolute HTTP(S) URL");
   }
 
-  const hostname = parsed.hostname;
-  const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
-  if (parsed.protocol !== "https:" && !(isLocal && parsed.protocol === "http:")) {
-    throw new Error("Invalid JUSTFIXIT_API_URL: remote hosts require HTTPS; local hosts support HTTP or HTTPS");
-  }
-  if (!ALLOWED_API_HOSTS.includes(hostname)) {
-    throw new Error("Invalid JUSTFIXIT_API_URL: hostname is not allowed; use an approved JustFixIt host or local API");
-  }
   if (parsed.username || parsed.password) {
-    throw new Error("Invalid JUSTFIXIT_API_URL: URL credentials are not supported; configure authentication separately");
+    throw new Error(
+      "Invalid JUSTFIXIT_API_URL: URL credentials are not supported; configure authentication separately",
+    );
+  }
+
+  const hostname = normalizeHostname(parsed.hostname);
+  if (isForbiddenApiHost(hostname)) {
+    throw new Error(
+      "Invalid JUSTFIXIT_API_URL: unspecified or metadata hostnames are not allowed",
+    );
+  }
+
+  const isLocal = isLoopbackAddress(hostname);
+  if (parsed.protocol !== "https:" && !(isLocal && parsed.protocol === "http:")) {
+    throw new Error(
+      "Invalid JUSTFIXIT_API_URL: off-loopback hosts require HTTPS; loopback hosts support HTTP or HTTPS",
+    );
+  }
+
+  const allowedSet = new Set<string>(ALLOWED_API_HOSTS);
+  for (const extra of extraAllowedHosts) {
+    const normalizedExtra = normalizeHostname(extra);
+    if (normalizedExtra && !normalizedExtra.includes("*") && !isForbiddenApiHost(normalizedExtra)) {
+      allowedSet.add(normalizedExtra);
+    }
+  }
+
+  if (!allowedSet.has(hostname)) {
+    throw new Error(
+      "Invalid JUSTFIXIT_API_URL: hostname is not allowed; configure JUSTFIXIT_ALLOWED_API_HOSTS or use an approved host or loopback API",
+    );
   }
 
   return url.replace(/\/+$/, "");
 }
 
 /**
- * Returns true if the given host is a loopback address (localhost, 127.0.0.1, ::1).
+ * Returns true if the given host is a loopback address (`localhost`, `127.0.0.1`, `::1`).
  * Plain HTTP is only allowed on loopback — non-loopback requires TLS.
  */
 export function isLoopbackAddress(host: string): boolean {
-  const normalized = host.toLowerCase().trim();
+  const normalized = normalizeHostname(host);
   return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "::1";
 }
 
 /**
- * Load configuration from environment variables with sensible defaults.
- * The only truly required value at startup is the API key, but the server
- * can start without one and reject requests later via the auth layer.
+ * Load configuration from environment variables with fail-closed API origin
+ * resolution.
+ *
+ * `JUSTFIXIT_API_URL` must be configured explicitly unless the operator opts
+ * into the hosted JustFixIt API with `JUSTFIXIT_USE_HOSTED_API=true`.
  */
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
-  const rawApiUrl = env.JUSTFIXIT_API_URL ?? DEFAULTS.apiUrl;
+  const allowedApiHosts = parseAllowedApiHosts(env.JUSTFIXIT_ALLOWED_API_HOSTS);
+
+  let rawApiUrl: string;
+  if (env.JUSTFIXIT_API_URL !== undefined) {
+    rawApiUrl = env.JUSTFIXIT_API_URL;
+  } else if (env.JUSTFIXIT_USE_HOSTED_API?.trim() === "true") {
+    rawApiUrl = HOSTED_API_URL;
+  } else {
+    throw new Error(
+      "Missing JUSTFIXIT_API_URL: refusing to default silently to the hosted JustFixIt API. Set JUSTFIXIT_API_URL explicitly (for example http://127.0.0.1:8080 or your self-hosted HTTPS URL with JUSTFIXIT_ALLOWED_API_HOSTS), or set JUSTFIXIT_USE_HOSTED_API=true to explicitly use https://api.justfixit.ai.",
+    );
+  }
 
   const tlsCert = env.JUSTFIXIT_TLS_CERT;
   const tlsKey = env.JUSTFIXIT_TLS_KEY;
@@ -127,7 +329,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     tlsCert && tlsKey ? { certPath: tlsCert, keyPath: tlsKey } : undefined;
 
   return {
-    apiUrl: validateApiUrl(rawApiUrl),
+    apiUrl: validateApiUrl(rawApiUrl, allowedApiHosts),
     apiKey: env.JUSTFIXIT_API_KEY ?? "",
     mode: parseMode(env.JUSTFIXIT_MODE),
     logLevel: parseLogLevel(env.JUSTFIXIT_LOG_LEVEL),

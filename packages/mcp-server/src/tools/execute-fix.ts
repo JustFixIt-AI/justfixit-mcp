@@ -1,14 +1,12 @@
 /**
- * justfixit_execute_fix — Validates signature, obtains real user consent
- * via MCP elicitation, delegates execution to local agent via Repair API.
+ * justfixit_execute_fix — Validates input, obtains real human consent
+ * via MCP elicitation, and delegates execution to local agent via Repair API.
  *
- * MCP elicitation (spec 2025-06-18+) replaces the old `user_confirmed`
- * boolean parameter. Instead of trusting the calling agent to have asked
- * the user, the server requests consent directly from the human through
- * the MCP client's elicitation UI.
- *
- * Backward compatibility: if no elicit function is provided (non-MCP
- * callers), falls back to requiring `user_confirmed === true` in input.
+ * Security invariant (fail-closed, BUG-050 / #90):
+ *   MCP elicitation (spec 2025-06-18+) is the ONLY accepted interactive
+ *   consent channel. Caller- or LLM-supplied `user_confirmed` flags are NEVER
+ *   trusted for authorization. If elicitation is unavailable or throws an
+ *   error, execution fails closed and instructs out-of-band human approval.
  */
 
 import { z } from "zod";
@@ -54,7 +52,10 @@ export const ExecuteFixInputSchema = z.object({
     /^[a-zA-Z0-9._-]+$/,
     "confirmation_token must contain only safe token characters",
   ).optional(),
-  /** @deprecated Use MCP elicitation instead. Kept for backward compatibility with non-MCP callers. */
+  /**
+   * @deprecated Ignored for authorization (fail-closed, BUG-050 / #90).
+   * Interactive human consent must be obtained via MCP elicitation or out-of-band approval.
+   */
   user_confirmed: z.boolean().optional(),
 });
 
@@ -121,89 +122,19 @@ export async function handleExecuteFix(
     };
   }
 
-  // ── Consent gate: MCP elicitation (preferred) or legacy boolean ──
+  // ── Consent gate: MCP elicitation ONLY (fail-closed) ──────────
+  // SECURITY (BUG-050 / #90): Never trust caller/LLM-asserted `user_confirmed`.
+  // When elicitation is absent or fails, reject execution and instruct
+  // out-of-band human approval instead of falling back to input flags.
 
-  let consentGranted = false;
-  let consentMethod: "elicitation" | "legacy_boolean" | "none" = "none";
-
-  if (elicitConsent) {
-    // MCP elicitation available — request real consent from the user
-    try {
-      const elicitResult = await elicitConsent({
-        package_id: parsed.data.package_id,
-        package_version: parsed.data.package_version,
-      });
-
-      if (elicitResult.action === "accept" && elicitResult.content?.confirm_execution === true) {
-        consentGranted = true;
-        consentMethod = "elicitation";
-      } else {
-        // User declined, cancelled, or didn't check the confirm box
-        const reason = elicitResult.action === "decline"
-          ? "User declined the fix execution."
-          : elicitResult.action === "cancel"
-            ? "User cancelled the consent dialog."
-            : "User did not confirm execution in the consent dialog.";
-
-        auditLog?.record({
-          timestamp: new Date().toISOString(),
-          tool: "justfixit_execute_fix",
-          apiKeyMasked: maskApiKey(config.apiKey),
-          input: sanitizeInput(parsed.data),
-          result: "error",
-          errorMessage: `consent_denied: ${reason}`,
-          durationMs: Date.now() - startTime,
-        });
-
-        return {
-          isError: true,
-          content: [{ type: "text" as const, text: JSON.stringify({ error: reason }) }],
-        };
-      }
-    } catch (err: unknown) {
-      // Elicitation failed (client doesn't support it, transport error, etc.)
-      // Fall back to legacy boolean if available
-      if (parsed.data.user_confirmed === true) {
-        consentGranted = true;
-        consentMethod = "legacy_boolean";
-      } else {
-        auditLog?.record({
-          timestamp: new Date().toISOString(),
-          tool: "justfixit_execute_fix",
-          apiKeyMasked: maskApiKey(config.apiKey),
-          input: sanitizeInput(parsed.data),
-          result: "error",
-          errorMessage: `elicitation_failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-          durationMs: Date.now() - startTime,
-        });
-
-        return {
-          isError: true,
-          content: [{
-            type: "text" as const,
-            text: JSON.stringify({
-              error: "User consent could not be obtained. Elicitation failed and no legacy confirmation provided.",
-            }),
-          }],
-        };
-      }
-    }
-  } else {
-    // No elicitation available — fall back to legacy boolean gate
-    if (parsed.data.user_confirmed === true) {
-      consentGranted = true;
-      consentMethod = "legacy_boolean";
-    }
-  }
-
-  if (!consentGranted) {
+  if (!elicitConsent) {
     auditLog?.record({
       timestamp: new Date().toISOString(),
       tool: "justfixit_execute_fix",
       apiKeyMasked: maskApiKey(config.apiKey),
       input: sanitizeInput(parsed.data),
       result: "error",
-      errorMessage: "no consent: elicitation not available and user_confirmed not true",
+      errorMessage: "consent_unavailable: MCP elicitation is unavailable; caller-asserted user_confirmed is ignored",
       durationMs: Date.now() - startTime,
     });
 
@@ -213,12 +144,70 @@ export async function handleExecuteFix(
         {
           type: "text" as const,
           text: JSON.stringify({
-            error: "Execution rejected: user consent is required. Pass user_confirmed=true or use an MCP client that supports elicitation.",
+            error:
+              "Execution rejected: interactive MCP elicitation is unavailable. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or use an MCP client that supports elicitation.",
           }),
         },
       ],
     };
   }
+
+  try {
+    const elicitResult = await elicitConsent({
+      package_id: parsed.data.package_id,
+      package_version: parsed.data.package_version,
+    });
+
+    if (!(elicitResult.action === "accept" && elicitResult.content?.confirm_execution === true)) {
+      // User declined, cancelled, or didn't check the confirm box
+      const reason = elicitResult.action === "decline"
+        ? "User declined the fix execution."
+        : elicitResult.action === "cancel"
+          ? "User cancelled the consent dialog."
+          : "User did not confirm execution in the consent dialog.";
+
+      auditLog?.record({
+        timestamp: new Date().toISOString(),
+        tool: "justfixit_execute_fix",
+        apiKeyMasked: maskApiKey(config.apiKey),
+        input: sanitizeInput(parsed.data),
+        result: "error",
+        errorMessage: `consent_denied: ${reason}`,
+        durationMs: Date.now() - startTime,
+      });
+
+      return {
+        isError: true,
+        content: [{ type: "text" as const, text: JSON.stringify({ error: reason }) }],
+      };
+    }
+  } catch (err: unknown) {
+    // Elicitation failed (client doesn't support it, transport error, etc.) — fail closed.
+    auditLog?.record({
+      timestamp: new Date().toISOString(),
+      tool: "justfixit_execute_fix",
+      apiKeyMasked: maskApiKey(config.apiKey),
+      input: sanitizeInput(parsed.data),
+      result: "error",
+      errorMessage: `elicitation_failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+      durationMs: Date.now() - startTime,
+    });
+
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify({
+            error:
+              "Execution rejected: user consent could not be obtained because MCP elicitation failed. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or retry with an MCP client that supports elicitation.",
+          }),
+        },
+      ],
+    };
+  }
+
+  const consentMethod = "elicitation" as const;
 
   // ── Execute the fix ───────────────────────────────────────────
 

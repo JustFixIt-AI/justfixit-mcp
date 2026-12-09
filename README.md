@@ -6,7 +6,7 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `3a2a632cccfc`. Repository
+> JustFixIt source, exported from source commit `9c919ec552a6`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See
@@ -57,6 +57,22 @@ cloud service:
 | Managed Repair API & Console | not open source | Optional commercial cloud (`api.justfixit.ai`, `console.justfixit.ai`, `justfixit.ai/downloads`). |
 
 ![JustFixIt.AI Open-Core Ecosystem Architecture](docs/public/images/justfixit-ecosystem-architecture.jpg)
+
+```mermaid
+flowchart LR
+  classDef device fill:#0f2922,stroke:#10b981,stroke-width:1.5px,color:#ecfdf5
+  classDef boundary fill:#0c2238,stroke:#38bdf8,stroke-width:2px,color:#e0f2fe
+  classDef cloud fill:#2c1e0c,stroke:#f59e0b,stroke-width:1.5px,color:#fef3c7
+
+  Client["AI Assistant (Claude · Cursor · Custom MCP)"]:::device
+  MCP["justfixit-mcp (Zod + SSRF Guard + Consent Token)"]:::boundary
+  API["repair-api (GCP Cloud Run) or justfixit-cloud-ce"]:::cloud
+  DB[("Firestore / Signed JFX Catalog")]:::cloud
+
+  Client <-->|"MCP (stdio / HTTP)"| MCP
+  MCP <-->|"HTTPS REST /api/v1/* (Caller-Supplied Input)"| API
+  API <--> DB
+```
 
 A "fix" is a **JFX package**: a JSON document that lists, step by step, a
 small set of allowed operations (`FLUSH_DNS`, `RESTART_SERVICE`,

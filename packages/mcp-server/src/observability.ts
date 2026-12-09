@@ -43,11 +43,13 @@ if (otelEnabled && process.env.GCP_PROJECT_ID) {
     traceExporter: new TraceExporter({
       projectId: process.env.GCP_PROJECT_ID,
     }),
-    metricReader: new PeriodicExportingMetricReader({
-      exporter: new MetricExporter({
-        projectId: process.env.GCP_PROJECT_ID,
+    metricReaders: [
+      new PeriodicExportingMetricReader({
+        exporter: new MetricExporter({
+          projectId: process.env.GCP_PROJECT_ID,
+        }),
       }),
-    }),
+    ],
     instrumentations: [
       getNodeAutoInstrumentations({
         "@opentelemetry/instrumentation-fs": { enabled: false },

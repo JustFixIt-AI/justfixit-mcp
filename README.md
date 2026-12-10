@@ -6,7 +6,7 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `51af2333898d`. Repository
+> JustFixIt source, exported from source commit `3aa1fe828ea4`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See

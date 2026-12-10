@@ -3,9 +3,9 @@
  "inventory_stage": "final",
  "target": "mcp",
  "github_repo": "JustFixIt-AI/justfixit-mcp",
- "source_commit": "51af2333898d510aed5d64b3768c0b0e9e9d299a",
+ "source_commit": "3aa1fe828ea4356d14fbd358b0d89921ca95bd46",
  "exporter": {
-  "commit": "51af2333898d510aed5d64b3768c0b0e9e9d299a",
+  "commit": "3aa1fe828ea4356d14fbd358b0d89921ca95bd46",
   "dirty": false,
   "inputs_sha256": {
    "allow-refs.json": "95b0fde33f876e1b4628533ab48b2d778aec4e2413df5c4993e452c4cd35fe98",
@@ -45,14 +45,14 @@
   "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "LICENSE-CC-BY-SA-4.0": "b14d827da85a8aad788fe24b7f778bcccd27abe3b1e38a47eae2762637450b8c",
   "NOTICE": "25139c8090eeda73ff35108ba55cf10d81c762d199b54c32f708dd9a49836cb5",
-  "README.md": "e1b9cb543f402fb0dfa0476fc0bb78c5f363bac786fc62cb26183dfa0408aaa9",
+  "README.md": "6888010401a885380608352e0bb2ca74b13780d4044e8fecd51f9ee386ae9e87",
   "SECURITY.md": "767ffb4d0fe9785542a3d7406d009e477f6f87272f70ea8c333a3a09941fc10e",
   "THIRD_PARTY_NOTICES.md": "56941ac76c0b11625cf527a18ca03f1d71104d8bbd6404143d9e964c5465decc",
   "TRADEMARKS.md": "da4bb888b181e1a83bd6caaa1d0feb90080cc97f6975141d3bbb0400f618ac3d",
-  "docs/ARCHITECTURE.md": "8e7c97fc25b5d184cb67e26b81718bfdaf0b9231b8a180da50a003bc42758cb0",
+  "docs/ARCHITECTURE.md": "9f343ddaba4fb50baa65a8bb2dcc91d816e61811b7888f72fd7c6778f36a4170",
   "docs/public/CATALOG_LICENSE_POLICY.md": "44c70194605a5f0f5136009af63e18f9f9d777c376fc0e895fe4f6555834fcfe",
   "docs/public/CONTRIBUTING.md": "44108115824ea6f406f78caa78802d5da0c418602c15127a73595c2a993bd843",
-  "docs/public/DEVELOP_JFX.md": "cea03f007236c65fcb7c19db94a378c85c2cac28d2f2169139eadfc6b446b012",
+  "docs/public/DEVELOP_JFX.md": "a9b2f58cf1ac7cd5f28a7382135f3bf02bd2d3f1a2c2935fa536059a5da89993",
   "docs/public/INSTALL.md": "508f9264dd7d382253707f02ff5a752c10e9cc6ff812d94bc2546ef01ac32cef",
   "docs/public/README.md": "e9a1bc03db4527ecc8157beca570e65282713af07678dc4c054244aeac0ac643",
   "docs/public/RELEASE_STATUS.md": "7ee552aa1667223fa545a904ee03c10fd4560145f5ab6cdbc661466a6f19fabd",
@@ -157,7 +157,7 @@
   "packages/shared-types/tsconfig.json": "e89e8505cc8524155edad41d1aa87f12e9d935fcb6ac093fea496dd7fa8fadab",
   "pnpm-lock.yaml": "85202a1d4283048cd54c2329748720594aacf1a7ac174fbd63f637a538315261",
   "pnpm-workspace.yaml": "c37714524aee5b876945bc52c05a568fcb8b25625e3400105628f20bbaab69e5",
-  "sbom.cdx.json": "637daec7320f8f13855a2fe0f5c10456af0021522b72dad2d8e724c13c38777e",
+  "sbom.cdx.json": "2a0e4f9de8d118e0ac4f314448f86f241f24112b243fa2892466145bcac8f6dc",
   "tsconfig.base.json": "0bc9378adc8ee5c9f0974e77ae073b53ae1330e28c7b81901bd845655d95f2a4"
  },
  "checks": {
@@ -167,7 +167,7 @@
   "gitleaks": "pass"
  },
  "finalizer": {
-  "commit": "51af2333898d510aed5d64b3768c0b0e9e9d299a",
+  "commit": "3aa1fe828ea4356d14fbd358b0d89921ca95bd46",
   "dirty": false,
   "inputs_sha256": {
    "allow-refs.json": "95b0fde33f876e1b4628533ab48b2d778aec4e2413df5c4993e452c4cd35fe98",

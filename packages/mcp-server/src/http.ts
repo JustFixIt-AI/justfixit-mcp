@@ -2,24 +2,32 @@
  * @justfixit/mcp-server — HTTP entry point
  *
  * Starts the MCP server with Streamable HTTP transport.
- * Use `npm run start:http` or `node dist/http.js` to launch.
+ * Use `pnpm --filter @justfixit/mcp-server start:http` or `node dist/http.js` to launch.
  *
  * Configuration via environment variables:
- *   JUSTFIXIT_PORT            — port to listen on (default: 3001)
- *   JUSTFIXIT_HOST            — host to bind to (default: 127.0.0.1)
- *   JUSTFIXIT_ENABLE_SESSIONS — enable stateful sessions (default: true)
- *   JUSTFIXIT_TLS_CERT        — path to TLS certificate (PEM), required for non-localhost
- *   JUSTFIXIT_TLS_KEY         — path to TLS private key (PEM), required for non-localhost
+ *   JUSTFIXIT_API_URL             — explicit Repair API URL (or JUSTFIXIT_USE_HOSTED_API=true)
+ *   JUSTFIXIT_MCP_HTTP_AUTH_TOKEN — required inbound Bearer token (min 32 chars)
+ *   JUSTFIXIT_MCP_ALLOWED_HOSTS   — optional extra allowed Host header hostnames
+ *   JUSTFIXIT_MCP_ALLOWED_ORIGINS — optional extra allowed browser Origin values
+ *   JUSTFIXIT_PORT                — port to listen on (default: 3001)
+ *   JUSTFIXIT_HOST                — host to bind to (default: 127.0.0.1)
+ *   JUSTFIXIT_ENABLE_SESSIONS     — enable stateful sessions (default: true)
+ *   JUSTFIXIT_TLS_CERT            — path to TLS certificate (PEM), required for non-localhost
+ *   JUSTFIXIT_TLS_KEY             — path to TLS private key (PEM), required for non-localhost
  *
- * SECURITY: When JUSTFIXIT_HOST is set to a non-loopback address (anything
- * other than localhost, 127.0.0.1, or ::1), JUSTFIXIT_TLS_CERT and
- * JUSTFIXIT_TLS_KEY must be set. The server refuses to start over plain
- * HTTP on network-accessible interfaces to prevent credential interception.
+ * SECURITY:
+ * - Inbound Bearer authentication (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, >= 32 chars)
+ *   is mandatory on every `/mcp` request.
+ * - `Host` and `Origin` headers are strictly validated to block DNS rebinding
+ *   and unauthorized cross-origin requests.
+ * - In-band MCP elicitation is disabled on HTTP transport so an HTTP caller
+ *   cannot self-approve `justfixit_execute_fix`.
+ * - Non-loopback bind addresses require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`.
  *
  * Endpoints:
- *   POST /mcp     — MCP Streamable HTTP (JSON-RPC over HTTP + SSE)
- *   GET  /mcp     — SSE stream for server-initiated notifications
- *   DELETE /mcp   — Terminate a session
+ *   POST /mcp     — MCP Streamable HTTP (JSON-RPC over HTTP + SSE, Bearer auth required)
+ *   GET  /mcp     — SSE stream for server-initiated notifications (Bearer auth required)
+ *   DELETE /mcp   — Terminate a session (Bearer auth required)
  *   GET  /health  — Liveness probe
  */
 
@@ -29,10 +37,9 @@ import { loadConfig } from "./config.js";
 import { startHttpServer } from "./server.js";
 
 async function main() {
-  const config = loadConfig();
-
-  // Force HTTP transport mode regardless of env — this is the HTTP entry point
-  const httpConfig = { ...config, transport: "http" as const };
+  // Force HTTP transport mode during config validation so missing/short
+  // JUSTFIXIT_MCP_HTTP_AUTH_TOKEN fails closed immediately.
+  const httpConfig = loadConfig({ ...process.env, JUSTFIXIT_TRANSPORT: "http" });
 
   const handle = await startHttpServer(httpConfig);
 

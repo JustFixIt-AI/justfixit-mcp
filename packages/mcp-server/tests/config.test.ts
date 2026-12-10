@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HOSTED_API_URL,
+  MIN_HTTP_AUTH_TOKEN_LENGTH,
   loadConfig,
   parseAllowedApiHosts,
+  parseAllowedHttpHosts,
+  parseAllowedOrigins,
+  parseHttpAuthToken,
   validateApiUrl,
 } from "../src/config.js";
 import { fetchWithRetry } from "../src/retry.js";
@@ -119,6 +123,89 @@ describe("API URL allowlist and explicit origin configuration (#92, #93)", () =>
     expect(validateApiUrl("http://[::1]:8080")).toBe("http://[::1]:8080");
     expect(validateApiUrl("https://[::1]:8443")).toBe("https://[::1]:8443");
   });
+});
+
+describe("Streamable HTTP inbound auth, Host & Origin config (#114)", () => {
+  const validToken = "mcp-http-cfg-test-token-9876543210";
+
+  it("fails closed when JUSTFIXIT_TRANSPORT=http and JUSTFIXIT_MCP_HTTP_AUTH_TOKEN is unset", () => {
+    expect(() =>
+      loadConfig({
+        ...LOCAL_API_ENV,
+        JUSTFIXIT_TRANSPORT: "http",
+      }),
+    ).toThrow(/Missing JUSTFIXIT_MCP_HTTP_AUTH_TOKEN/);
+  });
+
+  it("rejects short, whitespace-padded, or low-entropy JUSTFIXIT_MCP_HTTP_AUTH_TOKEN without echoing value", () => {
+    const shortVal = "short-token-value-must-not-echo";
+    expect(shortVal.length).toBeLessThan(MIN_HTTP_AUTH_TOKEN_LENGTH);
+    let msg = "";
+    try {
+      parseHttpAuthToken(shortVal, true);
+    } catch (e) {
+      msg = (e as Error).message;
+    }
+    expect(msg).toMatch(/at least 32 characters/);
+    expect(msg).not.toContain(shortVal);
+
+    // Leading, trailing, tab, newline, and embedded whitespace must all fail BEFORE trimming
+    for (const padded of [
+      ` ${validToken}`,
+      `${validToken} `,
+      `${validToken}\n`,
+      `\t${validToken}`,
+      `${validToken.slice(0, 16)} ${validToken.slice(16)}`,
+    ]) {
+      let errMsg = "";
+      try {
+        parseHttpAuthToken(padded, true);
+      } catch (e) {
+        errMsg = (e as Error).message;
+      }
+      expect(errMsg).toMatch(/must not contain leading, trailing, or embedded whitespace/);
+      expect(errMsg).not.toContain(validToken);
+    }
+
+    // Low-entropy / repeated-character placeholders must be rejected
+    for (const weak of ["a".repeat(32), "0".repeat(40), "ab".repeat(20), "123456789".repeat(4)]) {
+      expect(() => parseHttpAuthToken(weak, true)).toThrow(/insufficient entropy/);
+    }
+  });
+
+  it("loads valid HTTP auth token, allowed hosts, and allowed origins", () => {
+    const cfg = loadConfig({
+      ...LOCAL_API_ENV,
+      JUSTFIXIT_TRANSPORT: "http",
+      JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: validToken,
+      JUSTFIXIT_MCP_ALLOWED_HOSTS: "mcp.example.org, 127.0.0.1",
+      JUSTFIXIT_MCP_ALLOWED_ORIGINS: "https://console.example.org, http://localhost:4173",
+    });
+    expect(cfg.httpAuthToken).toBe(validToken);
+    expect(cfg.httpAllowedHosts).toEqual(["mcp.example.org", "127.0.0.1"]);
+    expect(cfg.httpAllowedOrigins).toEqual(["https://console.example.org", "http://localhost:4173"]);
+  });
+
+  it.each([
+    "*",
+    "https://*.example.org",
+    "http://evil.example.org",
+    "https://user:pass@example.org",
+    "https://example.org/path",
+    "https://example.org/",
+    "https://169.254.169.254",
+    "https://0.0.0.0:8443",
+    "https://valid.example.org,",
+  ])("rejects unsafe or malformed JUSTFIXIT_MCP_ALLOWED_ORIGINS entry %j", (entry) => {
+    expect(() => parseAllowedOrigins(entry)).toThrow(/JUSTFIXIT_MCP_ALLOWED_ORIGINS/);
+  });
+
+  it.each(["*", "mcp.example.org:3001", "https://mcp.example.org", "169.254.169.254"])(
+    "rejects unsafe JUSTFIXIT_MCP_ALLOWED_HOSTS entry %j",
+    (entry) => {
+      expect(() => parseAllowedHttpHosts(entry)).toThrow(/JUSTFIXIT_MCP_ALLOWED_HOSTS/);
+    },
+  );
 });
 
 describe("retry configuration", () => {

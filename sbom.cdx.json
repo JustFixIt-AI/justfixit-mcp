@@ -2,9 +2,9 @@
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
  "version": 1,
- "serialNumber": "urn:uuid:2622a272-8a25-41f0-8c0e-4484faab6510",
+ "serialNumber": "urn:uuid:32e59e4d-0b18-4640-9259-ac3edf163e36",
  "metadata": {
-  "timestamp": "2026-12-09T16:19:44Z",
+  "timestamp": "2026-12-10T01:28:49Z",
   "tools": {
    "components": [
     {
@@ -26,7 +26,7 @@
    "properties": [
     {
      "name": "justfixit:source_commit",
-     "value": "891af816759ee51a258414594194d5e9a3f99161"
+     "value": "51af2333898d510aed5d64b3768c0b0e9e9d299a"
     }
    ]
   }
@@ -100,19 +100,6 @@
   {
    "type": "library",
    "name": "@grpc/grpc-js",
-   "version": "1.14.3",
-   "purl": "pkg:npm/%40grpc/grpc-js@1.14.3",
-   "bom-ref": "pkg:npm/%40grpc/grpc-js@1.14.3",
-   "scope": "required",
-   "licenses": [
-    {
-     "expression": "Apache-2.0"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "@grpc/grpc-js",
    "version": "1.14.7",
    "purl": "pkg:npm/%40grpc/grpc-js@1.14.7",
    "bom-ref": "pkg:npm/%40grpc/grpc-js@1.14.7",
@@ -139,9 +126,9 @@
   {
    "type": "library",
    "name": "@hono/node-server",
-   "version": "1.19.11",
-   "purl": "pkg:npm/%40hono/node-server@1.19.11",
-   "bom-ref": "pkg:npm/%40hono/node-server@1.19.11",
+   "version": "1.19.19",
+   "purl": "pkg:npm/%40hono/node-server@1.19.19",
+   "bom-ref": "pkg:npm/%40hono/node-server@1.19.19",
    "scope": "required",
    "licenses": [
     {
@@ -2153,19 +2140,6 @@
   },
   {
    "type": "library",
-   "name": "@protobufjs/inquire",
-   "version": "1.1.2",
-   "purl": "pkg:npm/%40protobufjs/inquire@1.1.2",
-   "bom-ref": "pkg:npm/%40protobufjs/inquire@1.1.2",
-   "scope": "required",
-   "licenses": [
-    {
-     "expression": "BSD-3-Clause"
-    }
-   ]
-  },
-  {
-   "type": "library",
    "name": "@protobufjs/path",
    "version": "1.1.2",
    "purl": "pkg:npm/%40protobufjs/path@1.1.2",
@@ -2635,9 +2609,9 @@
   {
    "type": "library",
    "name": "brace-expansion",
-   "version": "2.0.2",
-   "purl": "pkg:npm/brace-expansion@2.0.2",
-   "bom-ref": "pkg:npm/brace-expansion@2.0.2",
+   "version": "2.1.8",
+   "purl": "pkg:npm/brace-expansion@2.1.8",
+   "bom-ref": "pkg:npm/brace-expansion@2.1.8",
    "scope": "required",
    "licenses": [
     {
@@ -2648,9 +2622,9 @@
   {
    "type": "library",
    "name": "brace-expansion",
-   "version": "5.0.4",
-   "purl": "pkg:npm/brace-expansion@5.0.4",
-   "bom-ref": "pkg:npm/brace-expansion@5.0.4",
+   "version": "5.1.2",
+   "purl": "pkg:npm/brace-expansion@5.1.2",
+   "bom-ref": "pkg:npm/brace-expansion@5.1.2",
    "scope": "required",
    "licenses": [
     {
@@ -2856,9 +2830,9 @@
   {
    "type": "library",
    "name": "cross-spawn",
-   "version": "7.0.6",
-   "purl": "pkg:npm/cross-spawn@7.0.6",
-   "bom-ref": "pkg:npm/cross-spawn@7.0.6",
+   "version": "7.1.2",
+   "purl": "pkg:npm/cross-spawn@7.1.2",
+   "bom-ref": "pkg:npm/cross-spawn@7.1.2",
    "scope": "required",
    "licenses": [
     {
@@ -3220,9 +3194,9 @@
   {
    "type": "library",
    "name": "fast-uri",
-   "version": "3.1.2",
-   "purl": "pkg:npm/fast-uri@3.1.2",
-   "bom-ref": "pkg:npm/fast-uri@3.1.2",
+   "version": "3.1.9",
+   "purl": "pkg:npm/fast-uri@3.1.9",
+   "bom-ref": "pkg:npm/fast-uri@3.1.9",
    "scope": "required",
    "licenses": [
     {
@@ -3597,9 +3571,9 @@
   {
    "type": "library",
    "name": "hasown",
-   "version": "2.0.2",
-   "purl": "pkg:npm/hasown@2.0.2",
-   "bom-ref": "pkg:npm/hasown@2.0.2",
+   "version": "2.0.4",
+   "purl": "pkg:npm/hasown@2.0.4",
+   "bom-ref": "pkg:npm/hasown@2.0.4",
    "scope": "required",
    "licenses": [
     {
@@ -3610,9 +3584,9 @@
   {
    "type": "library",
    "name": "hono",
-   "version": "4.12.8",
-   "purl": "pkg:npm/hono@4.12.8",
-   "bom-ref": "pkg:npm/hono@4.12.8",
+   "version": "4.13.24",
+   "purl": "pkg:npm/hono@4.13.24",
+   "bom-ref": "pkg:npm/hono@4.13.24",
    "scope": "required",
    "licenses": [
     {
@@ -3714,9 +3688,9 @@
   {
    "type": "library",
    "name": "ip-address",
-   "version": "10.1.0",
-   "purl": "pkg:npm/ip-address@10.1.0",
-   "bom-ref": "pkg:npm/ip-address@10.1.0",
+   "version": "10.7.7",
+   "purl": "pkg:npm/ip-address@10.7.7",
+   "bom-ref": "pkg:npm/ip-address@10.7.7",
    "scope": "required",
    "licenses": [
     {
@@ -4390,9 +4364,9 @@
   {
    "type": "library",
    "name": "protobufjs",
-   "version": "7.6.2",
-   "purl": "pkg:npm/protobufjs@7.6.2",
-   "bom-ref": "pkg:npm/protobufjs@7.6.2",
+   "version": "7.6.6",
+   "purl": "pkg:npm/protobufjs@7.6.6",
+   "bom-ref": "pkg:npm/protobufjs@7.6.6",
    "scope": "required",
    "licenses": [
     {
@@ -4975,9 +4949,9 @@
   {
    "type": "library",
    "name": "vite",
-   "version": "6.4.2",
-   "purl": "pkg:npm/vite@6.4.2",
-   "bom-ref": "pkg:npm/vite@6.4.2",
+   "version": "6.4.6",
+   "purl": "pkg:npm/vite@6.4.6",
+   "bom-ref": "pkg:npm/vite@6.4.6",
    "scope": "optional",
    "licenses": [
     {

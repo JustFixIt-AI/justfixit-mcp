@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { startHttpServer, validateTlsRequirement, type HttpServerHandle } from "../src/server.js";
 import { loadConfig, isLoopbackAddress } from "../src/config.js";
-import { testConfig } from "./helpers.js";
+import { testConfig, TEST_HTTP_AUTH_TOKEN } from "./helpers.js";
 import type { AddressInfo } from "node:net";
 
 let handle: HttpServerHandle | undefined;
@@ -193,19 +193,25 @@ describe("loadConfig TLS environment variables", () => {
 
 describe("startHttpServer TLS enforcement", () => {
   it("starts on localhost without TLS", async () => {
-    handle = await startHttpServer(testConfig({ transport: "http", host: "127.0.0.1" }));
+    handle = await startHttpServer(
+      testConfig({ transport: "http", host: "127.0.0.1", httpAuthToken: TEST_HTTP_AUTH_TOKEN }),
+    );
     const addr = handle.httpServer.address() as AddressInfo;
     expect(addr.port).toBeGreaterThan(0);
   });
 
   it("refuses to start on 0.0.0.0 without TLS", async () => {
     await expect(
-      startHttpServer(testConfig({ transport: "http", host: "0.0.0.0" })),
+      startHttpServer(
+        testConfig({ transport: "http", host: "0.0.0.0", httpAuthToken: TEST_HTTP_AUTH_TOKEN }),
+      ),
     ).rejects.toThrow(/Refusing to start HTTP server on non-loopback/);
   });
 
   it("reports http transport on health endpoint without TLS", async () => {
-    handle = await startHttpServer(testConfig({ transport: "http", host: "127.0.0.1" }));
+    handle = await startHttpServer(
+      testConfig({ transport: "http", host: "127.0.0.1", httpAuthToken: TEST_HTTP_AUTH_TOKEN }),
+    );
     const addr = handle.httpServer.address() as AddressInfo;
     const res = await fetch(`http://127.0.0.1:${addr.port}/health`);
     const body = await res.json();
@@ -254,7 +260,7 @@ describe("startHttpServer with TLS", () => {
     const tls = generateSelfSignedCert(tmpDir);
 
     handle = await startHttpServer(
-      testConfig({ transport: "http", host: "127.0.0.1", tls }),
+      testConfig({ transport: "http", host: "127.0.0.1", tls, httpAuthToken: TEST_HTTP_AUTH_TOKEN }),
     );
 
     const addr = handle.httpServer.address() as AddressInfo;
@@ -276,7 +282,7 @@ describe("startHttpServer with TLS", () => {
     const tls = generateSelfSignedCert(tmpDir);
 
     handle = await startHttpServer(
-      testConfig({ transport: "http", host: "127.0.0.1", tls }),
+      testConfig({ transport: "http", host: "127.0.0.1", tls, httpAuthToken: TEST_HTTP_AUTH_TOKEN }),
     );
 
     const addr = handle.httpServer.address() as AddressInfo;
@@ -313,6 +319,7 @@ describe("startHttpServer with TLS", () => {
         testConfig({
           transport: "http",
           host: "127.0.0.1",
+          httpAuthToken: TEST_HTTP_AUTH_TOKEN,
           tls: { certPath: "/nonexistent/cert.pem", keyPath: "/nonexistent/key.pem" },
         }),
       ),

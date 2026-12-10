@@ -18,14 +18,24 @@ export {
   startHttpServer,
   startStdioServer,
   validateTlsRequirement,
+  validateHttpAuthRequirement,
+  verifyBearerAuthorization,
+  validateHostHeader,
+  buildAllowedHostHeaderSet,
+  type CreateServerOptions,
   type HttpServerHandle,
 } from "./server.js";
 
 // Config
 export {
   HOSTED_API_URL,
+  MIN_HTTP_AUTH_TOKEN_LENGTH,
+  MIN_HTTP_AUTH_TOKEN_UNIQUE_CHARS,
   loadConfig,
   parseAllowedApiHosts,
+  parseAllowedHttpHosts,
+  parseAllowedOrigins,
+  parseHttpAuthToken,
   validateApiUrl,
   isLoopbackAddress,
   type ServerConfig,
@@ -53,7 +63,16 @@ export { AuditLog, maskApiKey, sanitizeInput, type AuditEntry, type AuditConfig 
 // Tool handlers
 export { handleDiagnose, DiagnoseInputSchema, SystemStateSchema } from "./tools/diagnose.js";
 export { handleGetFix, GetFixInputSchema } from "./tools/get-fix.js";
-export { handleExecuteFix, ExecuteFixInputSchema, type ElicitConsentFn, type ElicitResult } from "./tools/execute-fix.js";
+export {
+  handleExecuteFix,
+  ExecuteFixInputSchema,
+  buildExecuteFixElicitationRequest,
+  type ElicitConsentFn,
+  type ElicitResult,
+  type OutOfBandApprovalResult,
+  type OutOfBandApprovalVerifier,
+  type ExecuteFixConsentOptions,
+} from "./tools/execute-fix.js";
 export { handleReportOutcome, ReportOutcomeInputSchema } from "./tools/report-outcome.js";
 export { handleSearch, SearchInputSchema } from "./tools/search.js";
 export { handleHealth, HealthInputSchema } from "./tools/health.js";

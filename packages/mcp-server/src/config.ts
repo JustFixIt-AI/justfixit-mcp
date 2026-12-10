@@ -2,7 +2,8 @@
  * @justfixit/mcp-server — Server configuration
  *
  * Environment-based configuration supporting local, self-hosted, and hosted
- * cloud deployment modes with fail-closed API destination validation.
+ * cloud deployment modes with fail-closed API destination and inbound HTTP
+ * transport validation.
  *
  * Security invariants:
  * - `JUSTFIXIT_API_URL` is required explicitly; unset config refuses to default
@@ -13,6 +14,10 @@
  *   (`0.0.0.0`, `::`), cloud metadata / link-local endpoints, wildcards, and
  *   embedded URL credentials (`user:pass@host`) are rejected fail-closed, and
  *   all off-loopback hosts require `https:` (`BUG-051` / `#93`).
+ * - Streamable HTTP transport requires an inbound Bearer credential
+ *   (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, minimum 32 characters, no whitespace),
+ *   strict `Host` header validation (`JUSTFIXIT_MCP_ALLOWED_HOSTS`), and strict
+ *   `Origin` allowlisting (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`) (`BUG-059` / `#114`).
  */
 
 import { MAX_AUTOMATIC_RETRIES } from "./retry.js";
@@ -20,6 +25,12 @@ import { MAX_AUTOMATIC_RETRIES } from "./retry.js";
 export type DeploymentMode = "local" | "cloud";
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type TransportMode = "stdio" | "http";
+
+/** Minimum required length (in characters) for `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`. */
+export const MIN_HTTP_AUTH_TOKEN_LENGTH = 32;
+
+/** Minimum number of distinct characters required in `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` to reject trivial low-entropy strings. */
+export const MIN_HTTP_AUTH_TOKEN_UNIQUE_CHARS = 10;
 
 export interface TlsConfig {
   /** Path to TLS certificate file (PEM) */
@@ -55,6 +66,21 @@ export interface ServerConfig {
   enableSessions: boolean;
   /** TLS configuration for HTTPS. Required when binding to non-loopback interfaces. */
   tls?: TlsConfig;
+  /**
+   * Inbound Bearer token required on every `/mcp` HTTP request.
+   * Must be at least 32 characters (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`).
+   */
+  httpAuthToken?: string;
+  /**
+   * Optional additional hostnames allowed in the HTTP `Host` header to
+   * prevent DNS rebinding (`JUSTFIXIT_MCP_ALLOWED_HOSTS`).
+   */
+  httpAllowedHosts?: string[];
+  /**
+   * Optional additional browser origins allowed in the HTTP `Origin` header
+   * (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`).
+   */
+  httpAllowedOrigins?: string[];
 }
 
 /** Explicit opt-in hosted API origin used only when `JUSTFIXIT_USE_HOSTED_API=true`. */
@@ -143,6 +169,82 @@ function isForbiddenApiHost(hostname: string): boolean {
   );
 }
 
+function parseHostList(raw: string | undefined, envName: string): string[] {
+  if (raw === undefined || raw.trim() === "") {
+    return [];
+  }
+
+  const hosts: string[] = [];
+  const seen = new Set<string>();
+
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) {
+      throw new Error(
+        `Invalid ${envName}: empty hostname entry in comma-separated list`,
+      );
+    }
+    if (trimmed.includes("*")) {
+      throw new Error(
+        `Invalid ${envName}: wildcard hostnames are not permitted`,
+      );
+    }
+    if (/[\s/@?#\\]/.test(trimmed)) {
+      throw new Error(
+        `Invalid ${envName}: expected bare hostnames without schemes, paths, or credentials`,
+      );
+    }
+
+    const colonCount = (trimmed.match(/:/g) ?? []).length;
+    let urlInput: string;
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      urlInput = `https://${trimmed}`;
+    } else if (colonCount >= 2) {
+      urlInput = `https://[${trimmed}]`;
+    } else if (colonCount === 1) {
+      throw new Error(
+        `Invalid ${envName}: hostnames must not include port numbers`,
+      );
+    } else {
+      urlInput = `https://${trimmed}`;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(urlInput);
+    } catch {
+      throw new Error(
+        `Invalid ${envName}: contains a malformed hostname`,
+      );
+    }
+
+    if (parsed.port !== "" || parsed.username !== "" || parsed.password !== "" || parsed.pathname !== "/") {
+      throw new Error(
+        `Invalid ${envName}: expected bare hostnames only`,
+      );
+    }
+
+    const normalized = normalizeHostname(parsed.hostname);
+    if (!normalized || normalized.endsWith(".")) {
+      throw new Error(
+        `Invalid ${envName}: contains a malformed hostname`,
+      );
+    }
+    if (isForbiddenApiHost(normalized)) {
+      throw new Error(
+        `Invalid ${envName}: unspecified or private metadata hostnames are not permitted`,
+      );
+    }
+
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      hosts.push(normalized);
+    }
+  }
+
+  return hosts;
+}
+
 /**
  * Parse and validate the comma-separated `JUSTFIXIT_ALLOWED_API_HOSTS` operator
  * allowlist.
@@ -156,79 +258,128 @@ function isForbiddenApiHost(hostname: string): boolean {
  * @throws Error without echoing secret-bearing values when any entry is invalid.
  */
 export function parseAllowedApiHosts(raw: string | undefined): string[] {
+  return parseHostList(raw, "JUSTFIXIT_ALLOWED_API_HOSTS");
+}
+
+/**
+ * Parse and validate the comma-separated `JUSTFIXIT_MCP_ALLOWED_HOSTS` allowlist
+ * for inbound HTTP `Host` header validation (DNS-rebinding protection).
+ */
+export function parseAllowedHttpHosts(raw: string | undefined): string[] {
+  return parseHostList(raw, "JUSTFIXIT_MCP_ALLOWED_HOSTS");
+}
+
+/**
+ * Parse and validate the comma-separated `JUSTFIXIT_MCP_ALLOWED_ORIGINS` list
+ * for inbound HTTP `Origin` header validation.
+ *
+ * Security invariants:
+ * - Rejects wildcards (`*`), empty entries, credentials, paths/queries/fragments,
+ *   and forbidden/metadata hostnames.
+ * - Requires `https:` for non-loopback origins (`http:` is permitted only for
+ *   loopback `localhost`, `127.0.0.1`, or `[::1]`).
+ */
+export function parseAllowedOrigins(raw: string | undefined): string[] {
   if (raw === undefined || raw.trim() === "") {
     return [];
   }
 
-  const hosts: string[] = [];
+  const origins: string[] = [];
   const seen = new Set<string>();
 
   for (const part of raw.split(",")) {
     const trimmed = part.trim();
     if (!trimmed) {
       throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: empty hostname entry in comma-separated list",
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: empty origin entry in comma-separated list",
       );
     }
     if (trimmed.includes("*")) {
       throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: wildcard hostnames are not permitted",
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: wildcard origins are not permitted",
       );
     }
-    if (/[\s/@?#\\]/.test(trimmed)) {
-      throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: expected bare hostnames without schemes, paths, or credentials",
-      );
-    }
-
-    const colonCount = (trimmed.match(/:/g) ?? []).length;
-    let urlInput: string;
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-      urlInput = `https://${trimmed}`;
-    } else if (colonCount >= 2) {
-      urlInput = `https://[${trimmed}]`;
-    } else if (colonCount === 1) {
-      throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: hostnames must not include port numbers",
-      );
-    } else {
-      urlInput = `https://${trimmed}`;
-    }
-
     let parsed: URL;
     try {
-      parsed = new URL(urlInput);
+      parsed = new URL(trimmed);
     } catch {
       throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: contains a malformed hostname",
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: expected absolute http(s) origin without path",
+      );
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error(
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: origins must not include credentials",
+      );
+    }
+    if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "" || trimmed.endsWith("/")) {
+      throw new Error(
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: expected bare origin (scheme://host[:port]) without path, query, or trailing slash",
+      );
+    }
+    const hostname = normalizeHostname(parsed.hostname);
+    if (!hostname || isForbiddenApiHost(hostname)) {
+      throw new Error(
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: unspecified or metadata hostnames are not permitted",
+      );
+    }
+    const isLocal = isLoopbackAddress(hostname);
+    if (parsed.protocol !== "https:" && !(isLocal && parsed.protocol === "http:")) {
+      throw new Error(
+        "Invalid JUSTFIXIT_MCP_ALLOWED_ORIGINS: off-loopback origins require HTTPS",
       );
     }
 
-    if (parsed.port !== "" || parsed.username !== "" || parsed.password !== "" || parsed.pathname !== "/") {
-      throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: expected bare hostnames only",
-      );
-    }
-
-    const normalized = normalizeHostname(parsed.hostname);
-    if (!normalized || normalized.endsWith(".")) {
-      throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: contains a malformed hostname",
-      );
-    }
-    if (isForbiddenApiHost(normalized)) {
-      throw new Error(
-        "Invalid JUSTFIXIT_ALLOWED_API_HOSTS: unspecified or private metadata hostnames are not permitted",
-      );
-    }
-
-    if (!seen.has(normalized)) {
-      seen.add(normalized);
-      hosts.push(normalized);
+    if (!seen.has(parsed.origin)) {
+      seen.add(parsed.origin);
+      origins.push(parsed.origin);
     }
   }
 
-  return hosts;
+  return origins;
+}
+
+/**
+ * Validate `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` fail-closed without echoing the token.
+ *
+ * Security invariants:
+ * - Rejects any whitespace (including leading/trailing spaces, tabs, or newlines)
+ *   BEFORE trimming so subtle whitespace corruption cannot silently weaken auth.
+ * - Requires at least {@link MIN_HTTP_AUTH_TOKEN_LENGTH} (32) characters.
+ * - Rejects trivially low-entropy tokens (fewer than
+ *   {@link MIN_HTTP_AUTH_TOKEN_UNIQUE_CHARS} distinct characters, such as
+ *   repeated-character placeholders).
+ */
+export function parseHttpAuthToken(
+  raw: string | undefined,
+  required: boolean,
+): string | undefined {
+  if (raw === undefined) {
+    if (required) {
+      throw new Error(
+        `Missing JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: Streamable HTTP transport requires an inbound Bearer credential of at least ${MIN_HTTP_AUTH_TOKEN_LENGTH} characters.`,
+      );
+    }
+    return undefined;
+  }
+
+  if (/\s/.test(raw)) {
+    throw new Error(
+      "Invalid JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: inbound HTTP Bearer credential must not contain leading, trailing, or embedded whitespace.",
+    );
+  }
+  if (raw.length < MIN_HTTP_AUTH_TOKEN_LENGTH) {
+    throw new Error(
+      `Invalid JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: inbound HTTP Bearer credential must be at least ${MIN_HTTP_AUTH_TOKEN_LENGTH} characters.`,
+    );
+  }
+  if (new Set(raw).size < MIN_HTTP_AUTH_TOKEN_UNIQUE_CHARS) {
+    throw new Error(
+      `Invalid JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: inbound HTTP Bearer credential has insufficient entropy (requires at least ${MIN_HTTP_AUTH_TOKEN_UNIQUE_CHARS} distinct characters; use a randomly generated token).`,
+    );
+  }
+
+  return raw;
 }
 
 /**
@@ -328,6 +479,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const tls: TlsConfig | undefined =
     tlsCert && tlsKey ? { certPath: tlsCert, keyPath: tlsKey } : undefined;
 
+  const transport = parseTransport(env.JUSTFIXIT_TRANSPORT);
+  const httpAuthToken = parseHttpAuthToken(
+    env.JUSTFIXIT_MCP_HTTP_AUTH_TOKEN,
+    transport === "http",
+  );
+  const httpAllowedHosts = parseAllowedHttpHosts(env.JUSTFIXIT_MCP_ALLOWED_HOSTS);
+  const httpAllowedOrigins = parseAllowedOrigins(env.JUSTFIXIT_MCP_ALLOWED_ORIGINS);
+
   return {
     apiUrl: validateApiUrl(rawApiUrl, allowedApiHosts),
     apiKey: env.JUSTFIXIT_API_KEY ?? "",
@@ -340,11 +499,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     cacheMaxEntries: parsePositiveInt(env.JUSTFIXIT_CACHE_MAX_ENTRIES, DEFAULTS.cacheMaxEntries),
     cacheTtlMs: parsePositiveInt(env.JUSTFIXIT_CACHE_TTL_MS, DEFAULTS.cacheTtlMs),
     queueMaxSize: parsePositiveInt(env.JUSTFIXIT_QUEUE_MAX_SIZE, DEFAULTS.queueMaxSize),
-    transport: parseTransport(env.JUSTFIXIT_TRANSPORT),
+    transport,
     port: parsePort(env.JUSTFIXIT_PORT),
     host: env.JUSTFIXIT_HOST ?? DEFAULTS.host,
     enableSessions: parseBool(env.JUSTFIXIT_ENABLE_SESSIONS, DEFAULTS.enableSessions),
     tls,
+    ...(httpAuthToken !== undefined ? { httpAuthToken } : {}),
+    ...(httpAllowedHosts.length > 0 ? { httpAllowedHosts } : {}),
+    ...(httpAllowedOrigins.length > 0 ? { httpAllowedOrigins } : {}),
   };
 }
 

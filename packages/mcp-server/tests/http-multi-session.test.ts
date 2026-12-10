@@ -10,6 +10,9 @@ import { handleGetFix } from "../src/tools/get-fix.js";
 import { ExecuteFixInputSchema } from "../src/tools/execute-fix.js";
 import { RateLimiter } from "../src/auth.js";
 import type { ServerConfig } from "../src/config.js";
+import { TEST_HTTP_AUTH_TOKEN } from "./helpers.js";
+
+const AUTH_HEADERS = { Authorization: `Bearer ${TEST_HTTP_AUTH_TOKEN}` };
 
 function testConfig(port = 0): ServerConfig {
   return {
@@ -28,6 +31,7 @@ function testConfig(port = 0): ServerConfig {
     cacheMaxEntries: 100,
     rateLimitPerMinute: 100,
     queueMaxSize: 50,
+    httpAuthToken: TEST_HTTP_AUTH_TOKEN,
   };
 }
 
@@ -35,6 +39,7 @@ async function initMcpSession(baseUrl: string): Promise<string> {
   const res = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: {
+      ...AUTH_HEADERS,
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
     },
@@ -72,6 +77,7 @@ describe("HTTP Streamable Multi-Session & Resilience", () => {
       const missingRes = await fetch(`${baseUrl}/mcp`, {
         method: "POST",
         headers: {
+          ...AUTH_HEADERS,
           "Content-Type": "application/json",
           Accept: "application/json, text/event-stream",
           "mcp-session-id": "nonexistent-session-id",
@@ -100,7 +106,11 @@ describe("HTTP Streamable Multi-Session & Resilience", () => {
           port: addr.port,
           path: "/mcp",
           method: "POST",
-          headers: { "Content-Type": "application/json", "Content-Length": "1000" },
+          headers: {
+            ...AUTH_HEADERS,
+            "Content-Type": "application/json",
+            "Content-Length": "1000",
+          },
         });
         req.on("error", () => resolve());
         req.write('{"jsonrpc":"2.0"');
@@ -184,6 +194,7 @@ describe("HTTP session idle TTL (QA PR #39 blocker 1)", () => {
       const res = await fetch(`${baseUrl}/mcp`, {
         method: "POST",
         headers: {
+          ...AUTH_HEADERS,
           "Content-Type": "application/json",
           Accept: "application/json, text/event-stream",
           "mcp-session-id": sid,

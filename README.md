@@ -6,15 +6,16 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `891af816759e`. Repository
+> JustFixIt source, exported from source commit `51af2333898d`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See
 > [docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md).
 
 This README is written for someone who has never seen the project. If you only
-want the short version: install Node 24 and pnpm, run the three commands in
-[Quick start](#quick-start), and read [How it talks to the rest of JustFixIt](#how-it-talks-to-the-rest-of-justfixit)
+want the short version: install Node 22–26 (24 LTS recommended) and standalone
+pnpm 10.34.5+, run the commands in [Quick start](#quick-start), and read
+[How it talks to the rest of JustFixIt](#how-it-talks-to-the-rest-of-justfixit)
 before you point it at anything.
 
 ## Contents
@@ -82,10 +83,12 @@ the local agent refuses to run a package whose signature it cannot verify.
 
 ## How to download and use
 
+Requires **Node.js 22–26** (Node 24 LTS recommended) and standalone **pnpm 10.34.5+**.
+(Node 25+ no longer ships Corepack; install standalone `pnpm` via `npm install -g pnpm` or your OS package manager — it honors `packageManager` automatically.)
+
 ```bash
 git clone https://github.com/JustFixIt-AI/justfixit-mcp.git
 cd justfixit-mcp
-corepack enable
 pnpm install --frozen-lockfile
 pnpm build
 pnpm test
@@ -99,7 +102,7 @@ pnpm test
    [`JustFixIt-AI/justfixit-jfx`](https://github.com/JustFixIt-AI/justfixit-jfx)
    (see [Writing and submitting a JFX fix](#writing-and-submitting-a-jfx-fix)).
 3. **Harden schemas, rate limits, redaction, and transport tests** in `packages/mcp-server`.
-4. **Report security issues privately** via `SECURITY.md` or GitHub Private Vulnerability Reporting.
+4. **Report security issues privately** — see [Security reporting](#security-reporting).
 
 ## What this repository is
 
@@ -132,13 +135,11 @@ API (hosted or your own) every tool returns an error.
 
 What works today, as read from the code:
 
-- stdio transport (default) and Streamable HTTP transport (`/mcp`, plus
-  `/health`).
-- All six tool handlers are registered, with input validation, rate limiting and
-  retries. Handler coverage does not prove compatibility with a live Repair API.
-  The remote execution flow is incomplete (see below).
-- TLS enforcement: the HTTP transport refuses to listen on a non-loopback
-  address without a certificate and key.
+- **stdio transport** (default, via `justfixit-mcp` / `node packages/mcp-server/dist/index.js`) and **Streamable HTTP transport** (`/mcp` + `/health`, via `node packages/mcp-server/dist/http.js`).
+- **Fail-closed API origin configuration:** startup refuses to run unless `JUSTFIXIT_API_URL` is set explicitly (or `JUSTFIXIT_USE_HOSTED_API=true` is explicitly opted in). Self-hosted HTTPS hosts are configured via `JUSTFIXIT_ALLOWED_API_HOSTS`; `0.0.0.0`, `::`, metadata IPs, wildcards, and URL credentials are rejected.
+- **Streamable HTTP inbound hardening:** mandatory Bearer authentication (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, minimum 32 chars, constant-time `crypto.timingSafeEqual`, `401 Unauthorized` + `WWW-Authenticate: Bearer` on every `/mcp` request), strict `Host` validation (`403 Forbidden` against DNS rebinding), strict `Origin` rejection (`403 Forbidden` for any non-allowlisted `Origin`), and mandatory TLS for non-loopback bind hosts.
+- **Fail-closed transport-separated consent:** caller-asserted `user_confirmed: true` is always ignored. Stdio requires interactive MCP elicitation; Streamable HTTP disables in-band elicitation so an HTTP caller cannot approve its own request, requiring an explicit server-verified out-of-band approval verifier (`verifyOutOfBandApproval`).
+- All six tool handlers are registered, with `zod` input validation, rate limiting, and bounded retries. Handler coverage does not prove compatibility with a live Repair API.
 
 Known gaps (each is a TODO for maintainers, not a promise):
 
@@ -146,27 +147,22 @@ Known gaps (each is a TODO for maintainers, not a promise):
   `src/audit.ts` (audit log) are exported library pieces, but `server.ts` does
   not create or pass them to the tool handlers. So the running server does not
   cache diagnose/search results, does not queue outcome reports while offline,
-  and does not keep an audit log. The package README's "SQLite cache" and
-  "offline operation" sections describe the design, not the current code.
-- **TODO:** the `justfixit_execute_fix` description says the server
-  "validates package signature". The code does not verify a signature; it
-  sends an approval request to the API (`POST /api/v1/fix/execute`). This does
-  not dispatch a repair to a local agent. The separately invoked local agent
-  has its own signature checks (see
-  [Signing and trust model](#signing-and-trust-model)).
-- **TODO:** `packages/mcp-server/package.json` is marked `"private": true`
-  and has no `bin` entry, so there is no `npx`/global install. Run it from
-  source.
+  and does not keep an audit log.
+- **TODO:** remote MCP-to-agent execution dispatch is not implemented.
+  `justfixit_execute_fix` forwards an authenticated approval request
+  (`POST /api/v1/fix/execute`) to the configured Repair API; signature
+  verification, snapshots, rollback, and health monitoring belong to the
+  downstream Repair API and/or separately invoked local agent (`justfixit-agent`).
+- **Publish status:** `packages/mcp-server/package.json` is `"private": false`
+  and declares the `justfixit-mcp` bin (`dist/index.js`), **but no npm release
+  has been published yet**. Build and run from source.
 - **TODO:** there is no public API-key issuance for the hosted API yet.
-- The legacy `user_confirmed: true` input still exists for MCP clients that
-  cannot do elicitation (see [execute_fix](#justfixit_execute_fix)).
 
 ## Quick start
 
 ```sh
 git clone https://github.com/JustFixIt-AI/justfixit-mcp.git
 cd justfixit-mcp
-corepack enable                    # gives you the pinned pnpm 10.34.5
 pnpm install --frozen-lockfile
 pnpm build                         # builds shared-types, then mcp-server
 pnpm test                          # vitest, no network, no keys
@@ -176,9 +172,9 @@ Then run it against a Repair API on your own machine (see
 [Running the server](#running-the-server)):
 
 ```sh
-JUSTFIXIT_API_URL=http://localhost:8080 \
+JUSTFIXIT_API_URL=http://127.0.0.1:8080 \
 JUSTFIXIT_API_KEY=jfx_your_key_here \
-node packages/mcp-server/dist/server.js
+node packages/mcp-server/dist/index.js
 ```
 
 No accounts, keys or paid services are needed to build or test.
@@ -187,18 +183,18 @@ No accounts, keys or paid services are needed to build or test.
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| Node.js | 24 LTS (root `package.json` requires ≥ 20) | same | same |
-| pnpm | 10.34.5 via Corepack (`packageManager` field) | same | same |
+| Node.js | 22–26 (24 LTS recommended; root `package.json` requires ≥ 20) | same | same |
+| pnpm | 10.34.5+ (standalone `pnpm`; Node 25+ no longer bundles Corepack) | same | same |
 | Git | any recent | any recent | Git for Windows |
 | Native toolchain | none (pure TypeScript) | none | none |
 | Disk / RAM | about 1 GB for `node_modules`; 4 GB RAM | same | same |
 | Verified | yes (macOS arm64) | yes (Debian 13 x86_64) | not yet |
 
 Verification details are in
-[docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md#what-the-build-guide-was-verified-on).
-Install commands for Node and Corepack per OS are in
-[docs/public/SETUP.md](docs/public/SETUP.md#1-install-prerequisites); this
-repository needs only the Node part, not Rust, CMake or protoc.
+[docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md).
+Prerequisite install steps are in
+[docs/public/SETUP.md](docs/public/SETUP.md); this
+repository needs only Node.js and pnpm, not Rust, CMake or protoc.
 
 ## Repository layout
 
@@ -318,31 +314,32 @@ so they never corrupt the protocol stream on stdout.
 
 ### Streamable HTTP
 
+Streamable HTTP requires an inbound Bearer credential (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, minimum 32 characters):
+
 ```sh
-JUSTFIXIT_API_URL=http://localhost:8080 JUSTFIXIT_API_KEY=jfx_your_key_here \
+JUSTFIXIT_API_URL=http://127.0.0.1:8080 \
+JUSTFIXIT_API_KEY=jfx_your_key_here \
+JUSTFIXIT_MCP_HTTP_AUTH_TOKEN="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')" \
 node packages/mcp-server/dist/http.js
 # listens on http://127.0.0.1:3001
 ```
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /mcp` | MCP JSON-RPC requests |
-| `GET /mcp` | server-sent events stream for server-initiated messages |
-| `DELETE /mcp` | end a session |
-| `GET /health` | liveness probe |
-| `OPTIONS *` | CORS preflight |
+| `POST /mcp` | MCP JSON-RPC requests (`Authorization: Bearer <token>` required) |
+| `GET /mcp` | server-sent events stream for server-initiated messages (`Authorization: Bearer <token>` required) |
+| `DELETE /mcp` | end a session (`Authorization: Bearer <token>` required) |
+| `GET /health` | liveness probe (`Host` and `Origin` validated) |
+| `OPTIONS *` | CORS preflight (`Host` and `Origin` validated) |
 
 Rules enforced in `server.ts`:
 
-- Binding to anything other than `localhost`, `127.0.0.1` or `::1` without
-  `JUSTFIXIT_TLS_CERT` **and** `JUSTFIXIT_TLS_KEY` makes the server refuse to
-  start.
-- CORS answers only a fixed origin list (`https://app.justfixit.ai`,
-  `https://dashboard.justfixit.ai`, `https://staging.justfixit.ai` and
-  `localhost`/`127.0.0.1` on ports 3000, 3001 and 5173). Other origins get no
-  `Access-Control-Allow-Origin` header, so browsers block them.
-- Sessions are on by default (`mcp-session-id` header); set
-  `JUSTFIXIT_ENABLE_SESSIONS=false` for stateless mode.
+- **Inbound Bearer auth:** `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` (minimum 32 chars, no whitespace) is mandatory at HTTP startup. Every `POST`, `GET`, and `DELETE` to `/mcp` is verified via `crypto.timingSafeEqual`; missing or invalid credentials receive `401 Unauthorized` with `WWW-Authenticate: Bearer`.
+- **Host validation:** Every HTTP request must supply a `Host` header matching the bound host/port (plus any bare hostnames listed in `JUSTFIXIT_MCP_ALLOWED_HOSTS`); unexpected hosts receive `403 Forbidden` (DNS-rebinding protection).
+- **Strict Origin validation:** Whenever an `Origin` header is present, it must match the built-in origin allowlist (`https://app.justfixit.ai`, `https://dashboard.justfixit.ai`, `https://staging.justfixit.ai`, and `localhost`/`127.0.0.1` on ports 3000, 3001, and 5173) or `JUSTFIXIT_MCP_ALLOWED_ORIGINS`. Any other `Origin` receives `403 Forbidden` with no `Access-Control-Allow-Origin` header.
+- **Consent separation:** In-band MCP elicitation is disabled on Streamable HTTP transport so an HTTP caller cannot approve its own `justfixit_execute_fix` call. Execution over HTTP fails closed unless an embedding server configures an explicit server-side `verifyOutOfBandApproval` verifier.
+- **Non-loopback TLS:** Binding to anything other than `localhost`, `127.0.0.1` or `::1` without `JUSTFIXIT_TLS_CERT` **and** `JUSTFIXIT_TLS_KEY` makes the server refuse to start.
+- **Sessions:** Stateful `mcp-session-id` sessions are on by default; set `JUSTFIXIT_ENABLE_SESSIONS=false` for stateless mode.
 
 ## Configuration (environment variables)
 
@@ -351,8 +348,13 @@ All configuration is read in `src/config.ts` (`loadConfig`) and
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `JUSTFIXIT_API_URL` | `https://api.justfixit.ai` | Repair API base URL. Must be `https://`, or `http://` on `localhost`/`127.0.0.1`/`0.0.0.0`. The host must be one of `api.justfixit.ai`, `api.staging.justfixit.ai`, `api.dev.justfixit.ai`, `localhost`, `127.0.0.1`, `0.0.0.0`. URLs with a user name or password are rejected. An invalid value stops the server at startup. |
+| `JUSTFIXIT_API_URL` | *required* | Explicit Repair API base URL. Startup fails closed when unset unless `JUSTFIXIT_USE_HOSTED_API=true`. Off-loopback hosts require `https://`; loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) allow `http://` or `https://`. `0.0.0.0`, `::`, cloud metadata IPs, wildcards, and URL credentials are rejected. |
+| `JUSTFIXIT_USE_HOSTED_API` | unset | Set to exact string `true` to explicitly opt into `https://api.justfixit.ai` when `JUSTFIXIT_API_URL` is unset. |
+| `JUSTFIXIT_ALLOWED_API_HOSTS` | unset | Optional comma-separated bare hostnames added to the outbound HTTPS API allowlist for self-hosted deployments (wildcards, ports, paths, `0.0.0.0`, and metadata hosts are rejected). |
 | `JUSTFIXIT_API_KEY` | empty | Your `jfx_…` key. Checked for shape only (`jfx_` prefix, length ≥ 8); the API does the real check. Empty means every tool returns "API key is required". |
+| `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` | *required for HTTP* | Inbound Bearer credential (≥ 32 chars, no whitespace) verified via `crypto.timingSafeEqual` on every `/mcp` HTTP request. Startup fails closed on HTTP transport if missing or too short. |
+| `JUSTFIXIT_MCP_ALLOWED_HOSTS` | unset | Optional comma-separated extra hostnames allowed in the HTTP `Host` header (DNS-rebinding protection). |
+| `JUSTFIXIT_MCP_ALLOWED_ORIGINS` | unset | Optional comma-separated extra browser origins (`https://...` or loopback `http://...`) allowed in the HTTP `Origin` header. Any unlisted `Origin` is rejected with `403 Forbidden`. |
 | `JUSTFIXIT_MODE` | `local` | `local` or `cloud`. Sent as the `X-JustFixIt-Mode` header; `execute_fix` sends `agent_id` `local-agent` or `cloud-agent` accordingly. |
 | `JUSTFIXIT_TRANSPORT` | `stdio` | `stdio` or `http`. `dist/http.js` forces `http`. |
 | `JUSTFIXIT_HOST` | `127.0.0.1` | HTTP bind address. Non-loopback needs TLS. |
@@ -361,10 +363,10 @@ All configuration is read in `src/config.ts` (`loadConfig`) and
 | `JUSTFIXIT_TLS_CERT`, `JUSTFIXIT_TLS_KEY` | unset | Paths to PEM certificate and key for HTTPS. |
 | `JUSTFIXIT_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `JUSTFIXIT_REQUEST_TIMEOUT_MS` | `30000` | Per-attempt timeout. |
-| `JUSTFIXIT_RATE_LIMIT` | `100` | Tool calls per minute per API key (sliding window). Note: the error text always says "Max 100 requests/minute". |
+| `JUSTFIXIT_RATE_LIMIT` | `100` | Tool calls per minute per API key (sliding window). |
 | `JUSTFIXIT_MAX_RETRIES` | `3` | Extra attempts after the first (0–10). Invalid values fall back to 3 with a warning. |
 | `JUSTFIXIT_RETRY_BASE_DELAY_MS` | `1000` | Backoff base: `base × 2^attempt + jitter`. Retries only on 429, 5xx, network errors and timeouts. |
-| `JUSTFIXIT_CACHE_MAX_ENTRIES`, `JUSTFIXIT_CACHE_TTL_MS`, `JUSTFIXIT_QUEUE_MAX_SIZE` | 100, 300000, 50 | Parsed, but the cache and queue are not wired in yet (see [Status](#status-and-known-gaps)). |
+| `JUSTFIXIT_CACHE_MAX_ENTRIES`, `JUSTFIXIT_CACHE_TTL_MS`, `JUSTFIXIT_QUEUE_MAX_SIZE` | 100, 300000, 50 | Parsed, but the cache and queue are not wired in yet (see [Status and known gaps](#status-and-known-gaps)). |
 | `JUSTFIXIT_STRUCTURED_LOGS` | unset | `true` writes JSON log lines from the audit module (not wired yet). |
 | `SENTRY_DSN` | unset | Crash/error reporting to **your** Sentry project. Without it Sentry is never initialised. |
 | `JUSTFIXIT_SENTRY_ENABLED` | `true` | Set `false` to keep Sentry off even with a DSN. |
@@ -383,8 +385,8 @@ Registered in `src/server.ts`; handlers in `src/tools/`.
 | --- | --- | --- |
 | `justfixit_diagnose` | `system_state`: `os`, `hardware`, `software[]`, `services[]`, `processes[]`, `errors[]`, `network`, `disk[]`, `symptoms[]` | `POST /api/v1/diagnose` |
 | `justfixit_get_fix` | `problem_id`, optional `system_profile {platform, arch}`, `tier_preference` (`vendor_only`, `community`, `experimental`) | `GET /api/v1/fix/{problem_id}` |
-| `justfixit_execute_fix` | `package_id`, `package_version` (safe characters only), optional `confirmation_token` (from `justfixit_get_fix`) | `POST /api/v1/fix/execute` after consent |
-| `justfixit_report_outcome` | `fix_id`, `outcome` (`success`, `failure`, `partial`, `rollback`), `health_delta`, optional `execution_id`, `problem_id`, `execution_time_seconds` | `POST /api/v1/outcome` |
+| `justfixit_execute_fix` | `package_id`, `package_version` (safe characters only), optional `confirmation_token` (from `justfixit_get_fix`); `user_confirmed` is ignored | `POST /api/v1/fix/execute` after transport-appropriate consent |
+| `justfixit_report_outcome` | `fix_id`, `execution_id` (required), `outcome` (`success`, `failure`, `partial`, `rollback`), `health_delta`, optional `problem_id`, `execution_time_seconds` (omitted when absent) | `POST /api/v1/outcome` |
 | `justfixit_search` | `query`, optional `platform`, `tier`, `min_score` (0–1), `limit` (≤ 100, default 10) | `GET /api/v1/search?…` |
 | `justfixit_get_system_health` | optional `metrics[]` | `GET /health` (not under `/api/v1`) |
 
@@ -394,26 +396,27 @@ returns JSON text content, or `isError: true` with a message.
 
 ### `justfixit_execute_fix`
 
-1. If the MCP client supports **elicitation**, the server shows the user a
-   confirmation form ("justfixit.AI wants to execute a repair on your system …
-   Do you approve this fix?") with a required `confirm_execution` checkbox.
-   Only an `accept` with `confirm_execution: true` continues.
-2. If the client cannot elicit, the legacy input `user_confirmed: true` is
-   required (`consent_method: "legacy_boolean"`).
-3. The request to the API carries `confirmation_token` (obtained from
-   `justfixit_get_fix` with the matching `agent_id`), `consent_method`, and
-   `consent_timestamp`.
+1. **Stdio transport (interactive human elicitation):** The server shows the
+   user an MCP elicitation confirmation form stating clearly that this MCP
+   server only forwards an authenticated approval request to `JUSTFIXIT_API_URL`
+   and does not execute repairs, create snapshots, verify signatures, or monitor
+   health locally. Only an `accept` with `confirm_execution: true` continues
+   (`consent_method: "elicitation"`). If elicitation is unavailable, declines,
+   cancels, or throws, execution fails closed — caller-asserted
+   `user_confirmed: true` is **never** trusted for authorization.
+2. **Streamable HTTP transport (out-of-band human approval only):** In-band MCP
+   elicitation is disabled because an HTTP client could answer its own prompt.
+   Execution fails closed unless the embedding server supplies a server-verified
+   `verifyOutOfBandApproval` callback (`consent_method: "out_of_band"`).
+3. The forwarded request to the API carries `confirmation_token` (when supplied),
+   `consent_method`, and `consent_timestamp`.
 
 **Remote dispatch boundary:** `POST /api/v1/fix/execute` validates the
 `confirmation_token`, user consent, and risk metadata and returns approval and
 an execution ID; it does **not** dispatch work directly to a local agent or
-return a completed repair outcome. Remote MCP-to-agent execution is not yet
-implemented.
-
-The dialog's snapshot, signature and health-monitoring promises therefore
-belong to the separately invoked local-agent execution path (`justfixit-agent`).
-**TODO:** implement and verify an end-to-end agent-dispatch flow before
-advertising remote execution.
+return a completed repair outcome. Snapshot creation, signature verification,
+rollback, and health monitoring belong to the downstream Repair API and/or
+separately invoked local agent (`justfixit-agent`).
 
 ## How it talks to the rest of JustFixIt
 
@@ -475,7 +478,7 @@ JFX is the fix format. A package is JSON with these required top-level keys
 | `verification` | `success_criteria` that prove it worked. |
 | `provenance` (optional) | Who or what produced it (`generated_by`: for community packages `"human"`). |
 
-Each `op` is one line from a fixed vocabulary of 50 operations, such as
+Each `op` is one line from a fixed vocabulary of 52 operations, such as
 `FLUSH_DNS`, `RESTART_SERVICE 'name'`, `BACKUP_FILE '/path'`,
 `GET_OS_VERSION → $os_version`. `on_fail` is one of `CONTINUE`, `ROLLBACK`,
 `LOG_WARNING`, `ABORT`, `RETRY`. There is no free-form shell: system tools
@@ -490,11 +493,10 @@ A minimal read-only example lives in
 Fixes are authored and checked with the toolkit in **`justfixit-jfx`**, not in
 this repository. The short path:
 
-1. Clone `justfixit-jfx` and follow its README (`pnpm install`, `pnpm build`).
+1. Clone `justfixit-jfx` and follow its README (`pnpm install --frozen-lockfile`, `pnpm build`).
 2. Copy `docs/public/examples/preview.jfx.json`, change `package_id`,
    `metadata`, the steps, rollback and verification.
-3. Preview it with the CLI **always with `--dry-run`** (without the flag the
-   CLI really executes):
+3. Preview it with the CLI (dry-run is the default):
    `pnpm --filter @justfixit/jfx-lang cli --dry-run my-fix.jfx.json`
 4. Open a pull request in `justfixit-jfx` with the package, what problem it
    fixes, which OS you previewed it on and how rollback works. Do not sign it
@@ -519,7 +521,7 @@ Full walkthrough: [docs/public/DEVELOP_JFX.md](docs/public/DEVELOP_JFX.md).
   the allowlist so a misconfigured URL cannot leak it.
 
 Details: the `justfixit-jfx` and `justfixit-agent` READMEs and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#trust-boundaries).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-trust-boundaries).
 
 ## Contributing
 

@@ -20,10 +20,10 @@ export const ReportOutcomeInputSchema = z.object({
     /^[a-zA-Z0-9._/-]+$/,
     "fix_id must contain only alphanumeric characters, dots, hyphens, and underscores",
   ),
-  execution_id: z.string().min(1).regex(
+  execution_id: z.string().min(1, "execution_id is required").regex(
     /^[a-zA-Z0-9._/-]+$/,
     "execution_id must contain only alphanumeric characters, dots, hyphens, and underscores",
-  ).optional(),
+  ),
   problem_id: z.string().min(1).regex(
     /^[a-zA-Z0-9._/-]+$/,
     "problem_id must contain only alphanumeric characters, dots, hyphens, and underscores",
@@ -45,8 +45,8 @@ export const reportOutcomeToolDefinition = {
     type: "object" as const,
     properties: {
       fix_id: { type: "string" as const, description: "The fix package ID." },
-      execution_id: { type: "string" as const, description: "The execution ID from execute_fix result." },
-      problem_id: { type: "string" as const, description: "The problem ID from the diagnosis." },
+      execution_id: { type: "string" as const, description: "The execution ID returned by justfixit_execute_fix." },
+      problem_id: { type: "string" as const, description: "Optional problem ID from the diagnosis." },
       outcome: {
         type: "string" as const,
         enum: ["success", "failure", "partial", "rollback"],
@@ -58,10 +58,10 @@ export const reportOutcomeToolDefinition = {
       },
       execution_time_seconds: {
         type: "number" as const,
-        description: "How long the fix took to execute, in seconds.",
+        description: "Optional duration of the fix execution, in seconds.",
       },
     },
-    required: ["fix_id", "outcome", "health_delta"],
+    required: ["fix_id", "execution_id", "outcome", "health_delta"],
   },
 };
 
@@ -108,17 +108,20 @@ export async function handleReportOutcome(
 
   const url = `${config.apiUrl}/api/v1/outcome`;
   const headers = await authHeaders(config);
-  // Build the payload with all fields the repair-api expects.
-  // execution_id and problem_id are optional from the caller but required by repair-api;
-  // derive defaults from fix_id if not provided.
-  const payload = {
-    execution_id: parsed.data.execution_id ?? `exec_${parsed.data.fix_id}`,
+  // Forward only caller-supplied fields; never invent synthetic identifiers or
+  // fake zero durations when optional fields are omitted (`justfixit-mcp#11`).
+  const payload: Record<string, unknown> = {
+    execution_id: parsed.data.execution_id,
     fix_id: parsed.data.fix_id,
-    problem_id: parsed.data.problem_id ?? `prob_${parsed.data.fix_id}`,
     outcome: parsed.data.outcome,
     health_delta: parsed.data.health_delta,
-    execution_time_seconds: parsed.data.execution_time_seconds ?? 0,
   };
+  if (parsed.data.problem_id !== undefined) {
+    payload.problem_id = parsed.data.problem_id;
+  }
+  if (parsed.data.execution_time_seconds !== undefined) {
+    payload.execution_time_seconds = parsed.data.execution_time_seconds;
+  }
   const body = JSON.stringify(payload);
 
   try {

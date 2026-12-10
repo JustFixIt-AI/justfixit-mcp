@@ -192,3 +192,6 @@ export const healthApiResponse = {
     network_latency: 12,
   },
 };
+
+/** Deterministic >=32-char test token for HTTP transport unit tests (not a real secret). */
+export const TEST_HTTP_AUTH_TOKEN = "mcp-http-unit-test-token-00000001";

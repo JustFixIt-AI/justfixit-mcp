@@ -16,7 +16,7 @@ only to build or test it.
 | --- | --- | --- | --- | --- |
 | url-template | 2.0.8 | BSD | runtime | License not declared. Verified permissive BSD-3-Clause text in url-template@2.0.8 LICENSE (Copyright 2012-2014 Bram Stein, SHA-256 70723b90e3f26aa2808616e846cd8cd349fe33864fd328a91a5bb9d33e58e9d9); package.json uses pre-SPDX 'BSD' identifier. |
 
-## All third-party packages (395)
+## All third-party packages (393)
 
 | Package | Version | License | Scope |
 | --- | --- | --- | --- |
@@ -25,10 +25,9 @@ only to build or test it.
 | @google-cloud/opentelemetry-cloud-trace-exporter | 3.1.0 | Apache-2.0 | runtime |
 | @google-cloud/opentelemetry-resource-util | 3.1.0 | Apache-2.0 | runtime |
 | @google-cloud/precise-date | 4.0.0 | Apache-2.0 | runtime |
-| @grpc/grpc-js | 1.14.3 | Apache-2.0 | runtime |
 | @grpc/grpc-js | 1.14.7 | Apache-2.0 | runtime |
 | @grpc/proto-loader | 0.8.0 | Apache-2.0 | runtime |
-| @hono/node-server | 1.19.11 | MIT | runtime |
+| @hono/node-server | 1.19.19 | MIT | runtime |
 | @isaacs/cliui | 8.0.2 | ISC | runtime |
 | @jridgewell/resolve-uri | 3.1.2 | MIT | dev |
 | @jridgewell/sourcemap-codec | 1.5.5 | MIT | dev |
@@ -183,7 +182,6 @@ only to build or test it.
 | @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause | runtime |
 | @protobufjs/fetch | 1.1.1 | BSD-3-Clause | runtime |
 | @protobufjs/float | 1.0.2 | BSD-3-Clause | runtime |
-| @protobufjs/inquire | 1.1.2 | BSD-3-Clause | runtime |
 | @protobufjs/path | 1.1.2 | BSD-3-Clause | runtime |
 | @protobufjs/pool | 1.1.0 | BSD-3-Clause | runtime |
 | @protobufjs/utf8 | 1.1.1 | BSD-3-Clause | runtime |
@@ -220,8 +218,8 @@ only to build or test it.
 | base64-js | 1.5.1 | MIT | runtime |
 | bignumber.js | 9.3.1 | MIT | runtime |
 | body-parser | 2.4.0 | MIT | runtime |
-| brace-expansion | 2.0.2 | MIT | runtime |
-| brace-expansion | 5.0.4 | MIT | runtime |
+| brace-expansion | 2.1.8 | MIT | runtime |
+| brace-expansion | 5.1.2 | MIT | runtime |
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause | runtime |
 | bytes | 3.1.2 | MIT | runtime |
 | call-bind-apply-helpers | 1.0.2 | MIT | runtime |
@@ -237,7 +235,7 @@ only to build or test it.
 | cookie | 0.7.2 | MIT | runtime |
 | cookie-signature | 1.2.2 | MIT | runtime |
 | cors | 2.8.6 | MIT | runtime |
-| cross-spawn | 7.0.6 | MIT | runtime |
+| cross-spawn | 7.1.2 | MIT | runtime |
 | data-uri-to-buffer | 4.0.1 | MIT | runtime |
 | debug | 4.4.3 | MIT | runtime |
 | depd | 2.0.0 | MIT | runtime |
@@ -265,7 +263,7 @@ only to build or test it.
 | express-rate-limit | 8.3.0 | MIT | runtime |
 | extend | 3.0.2 | MIT | runtime |
 | fast-deep-equal | 3.1.3 | MIT | runtime |
-| fast-uri | 3.1.2 | BSD-3-Clause | runtime |
+| fast-uri | 3.1.9 | BSD-3-Clause | runtime |
 | fdir | 6.5.0 | MIT | dev |
 | fetch-blob | 3.2.0 | MIT | runtime |
 | finalhandler | 2.1.1 | MIT | runtime |
@@ -294,8 +292,8 @@ only to build or test it.
 | gopd | 1.2.0 | MIT | runtime |
 | gtoken | 8.0.0 | MIT | runtime |
 | has-symbols | 1.1.0 | MIT | runtime |
-| hasown | 2.0.2 | MIT | runtime |
-| hono | 4.12.8 | MIT | runtime |
+| hasown | 2.0.4 | MIT | runtime |
+| hono | 4.13.24 | MIT | runtime |
 | http-errors | 2.0.1 | MIT | runtime |
 | https-proxy-agent | 7.0.6 | MIT | runtime |
 | iconv-lite | 0.7.2 | MIT | runtime |
@@ -303,7 +301,7 @@ only to build or test it.
 | import-in-the-middle | 2.0.6 | Apache-2.0 | runtime |
 | import-in-the-middle | 3.0.0 | Apache-2.0 | runtime |
 | inherits | 2.0.4 | ISC | runtime |
-| ip-address | 10.1.0 | MIT | runtime |
+| ip-address | 10.7.7 | MIT | runtime |
 | ipaddr.js | 1.9.1 | MIT | runtime |
 | is-fullwidth-code-point | 3.0.0 | MIT | runtime |
 | is-promise | 4.0.0 | MIT | runtime |
@@ -355,7 +353,7 @@ only to build or test it.
 | postgres-bytea | 1.0.1 | MIT | runtime |
 | postgres-date | 1.0.7 | MIT | runtime |
 | postgres-interval | 1.2.0 | MIT | runtime |
-| protobufjs | 7.6.2 | BSD-3-Clause | runtime |
+| protobufjs | 7.6.6 | BSD-3-Clause | runtime |
 | proxy-addr | 2.0.8 | MIT | runtime |
 | qs | 6.15.0 | BSD-3-Clause | runtime |
 | qs | 6.17.1 | BSD-3-Clause | runtime |
@@ -400,7 +398,7 @@ only to build or test it.
 | unpipe | 1.0.0 | MIT | runtime |
 | url-template | 2.0.8 | BSD | runtime |
 | vary | 1.1.2 | MIT | runtime |
-| vite | 6.4.2 | MIT | dev |
+| vite | 6.4.6 | MIT | dev |
 | vitest | 5.1.2 | MIT | dev |
 | web-streams-polyfill | 3.3.3 | MIT | runtime |
 | which | 2.0.2 | ISC | runtime |

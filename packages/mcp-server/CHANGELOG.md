@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to justfixit.AI MCP Server are documented in this file.
+All notable changes to `@justfixit/mcp-server` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
@@ -8,47 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- **Streamable HTTP Inbound Bearer Authentication:** Streamable HTTP transport (`/mcp`) now requires `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` (minimum 32 characters, no whitespace), failing closed at HTTP startup when missing or too short. Every `POST`, `GET`, and `DELETE` `/mcp` request is validated in constant time (`crypto.timingSafeEqual`) before body parsing or session handling, returning `401 Unauthorized` with `WWW-Authenticate: Bearer` when missing or invalid.
+- **HTTP `Host` and `Origin` Enforcement:** Every inbound HTTP request validates `Host` against the bound host/port allowlist (plus optional `JUSTFIXIT_MCP_ALLOWED_HOSTS`) to prevent DNS rebinding, and rejects any `Origin` header not explicitly present in the origin allowlist (built-in origins plus optional `JUSTFIXIT_MCP_ALLOWED_ORIGINS`) with `403 Forbidden`.
+- **HTTP Consent Separation:** In-band MCP elicitation is now disabled on Streamable HTTP transport so an HTTP caller cannot self-approve `justfixit_execute_fix`. Interactive human elicitation remains available on `stdio` transport; over HTTP, `justfixit_execute_fix` fails closed unless an explicit server-side out-of-band human approval verifier (`verifyOutOfBandApproval`) approves the request.
+- **Fail-Closed Consent & Outbound API Origin Allowlist:** Removed caller-asserted `user_confirmed: true` authorization fallback, required explicit `JUSTFIXIT_API_URL` (or `JUSTFIXIT_USE_HOSTED_API=true`), removed `0.0.0.0` from allowed API hosts, blocked unspecified/metadata/userinfo URLs, and added `JUSTFIXIT_ALLOWED_API_HOSTS` for self-hosted HTTPS APIs.
+
+### Changed
+
+- **Honest Consent Dialog & Outcome Identifiers:** Rewrote `justfixit_execute_fix` elicitation copy and tool description to state only what this MCP server guarantees (forwarding an authenticated approval request to `config.apiUrl`) while attributing snapshot creation, cryptographic signature verification, and health monitoring to the downstream Repair API / local agent (`justfixit-agent`). Updated `justfixit_report_outcome` to require explicit `execution_id` and omit absent optional `problem_id` and `execution_time_seconds` rather than fabricating synthetic IDs or zero durations.
+- **Documentation Accuracy:** Corrected stale changelog and README claims (removed nonexistent `MORIA_CORS_ALLOWED_ORIGINS`, SQLite cache, offline sync, and port 3000 references; aligned package metadata `"private": false` + `justfixit-mcp` bin and from-source setup).
+
 ---
 
 ## [0.1.0] - 2026-03-19
 
 ### Added
 
-- **6 Core MCP Tools** — `diagnose` (problem analysis via multi-model consensus), `search-fixes` (keyword + semantic search), `get-fix` (retrieve certified JFX packages), `execute-fix` (launch with real user consent via MCP elicitation), `report-outcome` (anonymized fix results for learning), `system-health` (pre/post-repair health scoring).
-- **Streamable HTTP Transport** — MCP SDK `StreamableHTTPServerTransport` with POST/GET/DELETE /mcp routes, configurable sessions, CORS headers, graceful shutdown. Enables integration with HTTP clients and browser-based CUAs. `npm run start:http` launches server on `localhost:3000`.
-- **Stdio Transport** — Standard input/output transport for local Claude Desktop integration. Enables running mcp-server as a local server alongside Claude Desktop app.
-- **MCP Elicitation for Consent** — Per-fix user consent dialog via MCP elicitation (spec 2025-06-18). Users see confirmation with fix details before any system changes. Replaces legacy boolean-only consent model. Backward-compatible with non-MCP callers.
-- **OpenTelemetry Instrumentation** — Per-tool spans, counters, and histograms. Request tracing with context propagation. Tool metrics collection: `justfixit.mcp.tool.count`, `justfixit.mcp.tool.duration`. GCP Cloud Trace exporter integration.
-- **Sentry Error Tracking** — Automatic error capture via `captureMcpError()` helper in all 6 tool catch blocks. Error reporting to Sentry with full context (tool name, parameters, timestamps, environment).
-- **Request Authentication** — Bearer token validation on all endpoints. Validates incoming requests against configured API keys. 401 response for missing/invalid tokens.
-- **Rate Limiting** — Per-IP rate limiting (configurable threshold, default 100 requests/minute). Prevents DOS and abuse. 429 response when limit exceeded.
-- **CORS Hardening** — Replaced wildcard `*` with explicit origin allowlist. Prevents unintended cross-origin access. Configurable via `MORIA_CORS_ALLOWED_ORIGINS` environment variable. Derived from CVE-2026-26118 (Azure MCP SSRF).
-- **SSRF Prevention** — Hostname allowlist validation for external API calls. HTTPS enforcement for remote endpoints. Derived from CVE-2026-26118 (Azure MCP SSRF, CVSS 8.8).
-- **Input Validation** — Strict schema validation on all tool parameters. Search query max 500 chars, platform/tier regex matching, metrics array limits, system_profile field validation, 1MB HTTP body limit. Prevents injection attacks and oversized requests.
-- **Tool Metrics Collection** — Per-tool execution metrics (latency, error rates, token counts). Aggregates into structured telemetry payload for observability.
-- **Structured Cloud Logging** — Gated JSON output for GCP Cloud Logging integration. Activates via `JUSTFIXIT_STRUCTURED_LOGS` environment variable. Provides machine-readable logs for ingestion into Cloud Operations.
-- **Real Repair API Wiring** — All 6 tool handlers call genuine repair-api endpoints (was previously wrong URLs/methods). Fixed routing: diagnose POST, search GET, get-fix GET, execute-fix POST, report-outcome POST, system-health GET.
-- **Comprehensive Test Suite** — 132 tests covering all 6 tools, HTTP transport, consent flow, authentication, rate limiting, CORS, SSRF hardening, input validation, Sentry integration, and error paths. Full coverage of transport modes (stdio and HTTP).
-
-### Security
-
-- TLS 1.3 minimum for HTTPS endpoints
-- HMAC-SHA256 signing for request authentication
-- No plaintext secrets in code (GCP Secret Manager integration)
-- All dependencies CVE-audited and pinned
-- Input validation at all API boundaries
-- CORS and SSRF hardening per CVE-2026-26118
+- **6 Core MCP Tools** — `justfixit_diagnose`, `justfixit_search`, `justfixit_get_fix`, `justfixit_execute_fix`, `justfixit_report_outcome`, and `justfixit_get_system_health`.
+- **Streamable HTTP Transport** — MCP SDK `StreamableHTTPServerTransport` with `POST`/`GET`/`DELETE /mcp` and `GET /health` routes on `127.0.0.1:3001` by default, stateful sessions (`mcp-session-id`), idle session TTL eviction, non-loopback TLS enforcement (`JUSTFIXIT_TLS_CERT` + `JUSTFIXIT_TLS_KEY`), and graceful shutdown.
+- **Stdio Transport** — Standard input/output transport (`justfixit-mcp` / `node dist/index.js` / `node dist/server.js`) for local MCP hosts such as Claude Desktop and IDE agents.
+- **MCP Elicitation for Consent** — Interactive human consent dialog via MCP elicitation (`elicitInput`) on stdio transport before forwarding execution approval requests.
+- **OpenTelemetry & Sentry Instrumentation (Opt-In)** — Per-tool spans (`withToolSpan`) and optional GCP Cloud Trace / Cloud Monitoring and Sentry reporting (disabled unless `GCP_PROJECT_ID` / `SENTRY_DSN` are configured).
+- **Rate Limiting & Retries** — In-memory sliding-window per-API-key rate limiter (`JUSTFIXIT_RATE_LIMIT`, default 100 calls/minute) and bounded exponential-backoff retries (`JUSTFIXIT_MAX_RETRIES`, default 3, hard ceiling 10).
+- **Input Validation & SSRF Prevention** — Strict `zod` schemas on all tool parameters, 1 MB HTTP body limit, and outbound API hostname/HTTPS allowlist validation.
+- **Library Utilities** — Exported `LruCache`, `OfflineQueue`, and `AuditLog` modules for embedding callers (note: not automatically wired into the default standalone server).
+- **Automated Test Suite** — Vitest unit and integration tests using mocked `fetch` (no network or live keys required).
 
 ### Infrastructure
 
-- TypeScript strict mode, ES modules, named exports
-- Standalone `package.json` and `tsconfig.json`
-- Apache 2.0 license
-- Comprehensive README with architecture diagram and tool documentation
-- CONTRIBUTING.md with development guide
-- Zero external `@justfixit` dependencies (fully portable)
+- TypeScript strict mode, ES modules, named exports, Apache-2.0 license
+- Depends on `@justfixit/shared-types`, `@modelcontextprotocol/sdk`, `zod`, OpenTelemetry SDK, and `@sentry/node`
 - Docker configuration for containerized deployment
-
----
-
-*Maintained per [CLAUDE.md](../../CLAUDE.md) Code Standards — MCP integration details in `docs/architecture/ARCHITECTURE_SPEC.md`.*

@@ -10,7 +10,12 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { handleExecuteFix, type ElicitConsentFn } from "../../src/tools/execute-fix.js";
+import {
+  handleExecuteFix,
+  buildExecuteFixElicitationRequest,
+  executeFixToolDefinition,
+  type ElicitConsentFn,
+} from "../../src/tools/execute-fix.js";
 import {
   testConfig,
   testRateLimiter,
@@ -385,6 +390,126 @@ describe("justfixit_execute_fix", () => {
         mockElicitAccept(),
       );
       expect(result.isError).toBe(true);
+    });
+  });
+
+  // ── Honest consent dialog copy (`justfixit-mcp#11`) ───────────
+
+  describe("honest consent dialog and tool description (justfixit-mcp#11)", () => {
+    it("states only what the MCP server guarantees and attributes local protections to downstream components", () => {
+      const prompt = buildExecuteFixElicitationRequest(baseInput, "http://127.0.0.1:8080");
+      expect(prompt.message).toContain("pkg_chrome_fix_001 v1.0.0");
+      expect(prompt.message).toContain("http://127.0.0.1:8080");
+      expect(prompt.message).toContain("POST /api/v1/fix/execute");
+      expect(prompt.message).toContain("does not execute repairs locally");
+      expect(prompt.message).toContain("justfixit-agent");
+      expect(prompt.message).not.toContain("A system snapshot will be created");
+      expect(prompt.message).not.toContain("The fix package signature will be verified");
+      expect(prompt.message).not.toContain("System health will be monitored throughout");
+      expect(prompt.requestedSchema.properties.confirm_execution.description).not.toContain(
+        "A snapshot will be created",
+      );
+      expect(executeFixToolDefinition.description).toContain("does not verify JFX signatures");
+    });
+  });
+
+  // ── HTTP transport consent separation (`BUG-059` / `#114`) ────
+
+  describe("Streamable HTTP transport consent separation (#114)", () => {
+    it("refuses in-band MCP elicitation over HTTP transport even when elicitConsent would accept or consentOptions attempts stdio downgrade", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
+      const elicitSpy = vi.fn<ElicitConsentFn>(mockElicitAccept());
+
+      for (const opts of [undefined, { transport: "stdio" as const }]) {
+        const result = await handleExecuteFix(
+          { ...baseInput, user_confirmed: true },
+          testConfig({ transport: "http" }),
+          testRateLimiter(),
+          fetchSpy,
+          undefined,
+          elicitSpy,
+          opts,
+        );
+
+        expect(result.isError).toBe(true);
+        const data = JSON.parse(result.content[0].text);
+        expect(data.error).toContain("Streamable HTTP");
+        expect(data.error).toContain("out-of-band human approval");
+      }
+      expect(elicitSpy).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("rejects HTTP execution when out-of-band verifier denies or throws", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>();
+
+      const denied = await handleExecuteFix(
+        baseInput,
+        testConfig({ transport: "http" }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+        {
+          transport: "http",
+          verifyOutOfBandApproval: async () => ({
+            approved: false,
+            reason: "Operator did not approve request",
+          }),
+        },
+      );
+      expect(denied.isError).toBe(true);
+      expect(JSON.parse(denied.content[0].text).error).toContain("Operator did not approve");
+
+      const failed = await handleExecuteFix(
+        baseInput,
+        testConfig({ transport: "http" }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+        {
+          transport: "http",
+          verifyOutOfBandApproval: async () => {
+            throw new Error("verifier offline");
+          },
+        },
+      );
+      expect(failed.isError).toBe(true);
+      expect(JSON.parse(failed.content[0].text).error).toContain("out-of-band human approval verification failed");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("forwards HTTP execution with consent_method=out_of_band only when server verifier approves", async () => {
+      let capturedBody: Record<string, unknown> | null = null;
+      const recordingFetch = (async (_url: unknown, init: { body: string }) => {
+        capturedBody = JSON.parse(init.body) as Record<string, unknown>;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => executeApiResponse,
+          text: async () => JSON.stringify(executeApiResponse),
+        };
+      }) as unknown as typeof globalThis.fetch;
+
+      const result = await handleExecuteFix(
+        { ...baseInput, confirmation_token: "oob-tok-123" },
+        testConfig({ transport: "http" }),
+        testRateLimiter(),
+        recordingFetch,
+        undefined,
+        undefined,
+        {
+          transport: "http",
+          verifyOutOfBandApproval: async (params) => ({
+            approved: params.confirmation_token === "oob-tok-123",
+          }),
+        },
+      );
+
+      expect(result.isError).toBeUndefined();
+      expect(capturedBody?.consent_method).toBe("out_of_band");
+      expect(capturedBody?.confirmation_token).toBe("oob-tok-123");
     });
   });
 });

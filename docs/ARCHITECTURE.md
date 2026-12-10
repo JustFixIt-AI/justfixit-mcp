@@ -2,7 +2,7 @@
 
 This document explains how `justfixit-mcp` is built, how a request flows
 through it, and where it sits in the wider JustFixIt system. Every statement
-is taken from the code in this repository at export commit `891af816759e`;
+is taken from the code in this repository at export commit `51af2333898d`;
 places the code cannot confirm are marked **TODO**.
 
 ## 1. Where this server sits
@@ -27,11 +27,11 @@ flowchart LR
 - The MCP server is a **thin, stateless client** of the Repair API.
 - It never touches the local system. The separately invoked local agent
   (`justfixit-agent`) has its own signature, snapshot and execution gates.
-- **Remote execution is incomplete.** The current API endpoint approves or
-  rejects a request; it does not dispatch work to a particular agent. The MCP
-  handler omits the API's required `confirmation_token`, so requests currently
-  fail with 403 before approval. Consent through MCP does not resolve this
-  client/API incompatibility or establish a completed repair.
+- **Remote execution dispatch is incomplete.** `justfixit_execute_fix` accepts
+  and forwards an optional `confirmation_token`, `consent_method`, and
+  `consent_timestamp` to `POST /api/v1/fix/execute`, which returns approval
+  metadata and an `execution_id`; it does not dispatch work directly to a
+  local agent or run a local repair.
 
 ## 2. Components
 
@@ -83,7 +83,7 @@ flowchart TB
 
 | Package | npm name | Published? | Depends on |
 | --- | --- | --- | --- |
-| `packages/mcp-server` | `@justfixit/mcp-server` 0.1.0 | no (`private: true`) | `@modelcontextprotocol/sdk`, `zod`, `@sentry/node`, OpenTelemetry SDK + Google Cloud exporters, `@justfixit/shared-types` |
+| `packages/mcp-server` | `@justfixit/mcp-server` 0.1.0 | publishable (`private: false`, bin `justfixit-mcp` → `dist/index.js`); not on npm yet | `@modelcontextprotocol/sdk`, `zod`, `@sentry/node`, OpenTelemetry SDK + Google Cloud exporters, `@justfixit/shared-types` |
 | `packages/shared-types` | `@justfixit/shared-types` 0.1.0 | publishable (`private: false`); not on npm yet | none (types + one constant) |
 
 Exact versions are pinned in `pnpm-lock.yaml`; licenses are in
@@ -120,14 +120,15 @@ sequenceDiagram
   end
 ```
 
-### 4.2 Diagnose → recommendation → consent → rejected approval request
+### 4.2 Diagnose → recommendation → consent → API approval boundary
 
-This is the current client/API boundary, not an end-to-end repair sequence.
-The API requires a package/agent-bound `confirmation_token` from the
-recommendation flow, but the MCP execution input schema and request body do
-not accept or forward it. The current API therefore rejects this request.
-Even with a valid token, the endpoint returns approval/risk/consensus and an
-execution ID, not a dispatched or completed local repair.
+This is the current client/API boundary, not an end-to-end local repair
+sequence. `justfixit_execute_fix` forwards `confirmation_token` (when supplied),
+`consent_method`, and `consent_timestamp` to `POST /api/v1/fix/execute`, which
+returns approval metadata and an `execution_id` rather than dispatching work
+directly to a local agent. Over **stdio**, human consent is obtained via MCP
+elicitation; over **Streamable HTTP**, in-band elicitation is disabled and
+requires a server-verified out-of-band approval verifier.
 
 ```mermaid
 sequenceDiagram
@@ -187,18 +188,21 @@ flowchart LR
 
 | Boundary | What is trusted | Controls in this repo |
 | --- | --- | --- |
-| Client → server | Nothing. Tool arguments may come straight from a language model. | zod schemas; `package_id`/`package_version` restricted to safe characters; consent is asked from the human through elicitation, not taken from the model's arguments. |
-| Browser → HTTP transport | Only listed origins. | CORS allowlist; loopback bind by default; TLS required off-loopback. |
-| Server → API | Only allowlisted hosts. | `validateApiUrl` (host allowlist, HTTPS, no credentials in URL) protects the bearer key from SSRF-style redirection. |
-| Secrets | The API key. | Read from env only; masked in audit entries; never placed in URLs. |
-| API → machine | No implemented dispatch path in this integration. | API approval is not execution. The separately invoked agent has its own gates; this MCP server cannot establish that they ran. |
+| Client → server (stdio) | Nothing. Tool arguments may come straight from a language model. | `zod` schemas; `package_id`/`package_version` restricted to safe characters; caller-asserted `user_confirmed` is ignored; interactive MCP elicitation required for `justfixit_execute_fix`. |
+| Client / Browser → HTTP transport | Authenticated callers with valid `Host` and (if present) allowlisted `Origin`. | Mandatory inbound Bearer auth (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, ≥ 32 chars, `crypto.timingSafeEqual`, `401` + `WWW-Authenticate: Bearer`); `Host` allowlist (`403` against DNS rebinding); strict `Origin` rejection (`403`); in-band elicitation disabled on HTTP (out-of-band verifier required); loopback bind by default; TLS required off-loopback. |
+| Server → API | Only explicitly configured allowlisted hosts. | Fail-closed unset `JUSTFIXIT_API_URL` (explicit URL or `JUSTFIXIT_USE_HOSTED_API=true`); `validateApiUrl` + `JUSTFIXIT_ALLOWED_API_HOSTS` (HTTPS off-loopback, no `0.0.0.0`/metadata/credentials) protects the outbound bearer key from SSRF. |
+| Secrets | Outbound API key and inbound HTTP Bearer token. | Read from env only; never echoed in validation errors; masked in audit entries; never placed in URLs. |
+| API → machine | No implemented dispatch path in this integration. | API approval is not execution. The separately invoked agent has its own signature/snapshot/rollback gates; this MCP server cannot establish that they ran. |
 
 ## 6. Configuration and startup
 
-1. `loadConfig(process.env)` builds `ServerConfig`; an invalid API URL or port
-   throws, so the process exits with a clear message.
+1. `loadConfig(process.env)` builds `ServerConfig`; a missing or invalid API
+   URL, invalid port, invalid allowlist entry, or missing/short
+   `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` (on HTTP transport) throws so the process
+   exits fail-closed.
 2. stdio: `createServer(config)` → `StdioServerTransport` → `server.connect`.
-3. HTTP: `validateTlsRequirement(config)` → `createServer` →
+3. HTTP: `validateTlsRequirement(config)` → `validateHttpAuthRequirement(config)` →
+   `createServer` (with in-band elicitation disabled) →
    `StreamableHTTPServerTransport` (session ids from `randomUUID` when
    sessions are on) → Node `http` or `https` server bound to
    `JUSTFIXIT_HOST:JUSTFIXIT_PORT`.
@@ -207,13 +211,10 @@ The full variable list is in the [README](../README.md#configuration-environment
 
 ## 7. Update and release flow
 
-- **Today:** no release. You build from source. The package is `private`.
-- **Planned** (from [docs/public/RELEASE_STATUS.md](public/RELEASE_STATUS.md#how-changes-are-checked)):
-  pull requests are built and tested on GitHub-hosted runners with no
-  secrets; a maintainer-pushed version tag runs a protected release job that
-  publishes npm packages with provenance.
-- **TODO:** no GitHub Actions workflow is included in this snapshot yet; CI
-  has to be added before the first public release.
+- **Today:** build from source; `@justfixit/mcp-server` is `"private": false`
+  with a `justfixit-mcp` bin, not published to npm yet.
+- Pull requests are checked by GitHub Actions CI on GitHub-hosted runners with
+  no secrets; see [docs/public/RELEASE_STATUS.md](public/RELEASE_STATUS.md).
 - Source snapshots are produced from the maintainers' private monorepo by an
   allowlist export with a private-reference check and a secret scan
   (`EXPORT_MANIFEST.json` records the source commit and the checks).
@@ -224,8 +225,8 @@ The full variable list is in the [README](../README.md#configuration-environment
 | You want to | Do this |
 | --- | --- |
 | Add a tool | Add `src/tools/<name>.ts` with a zod schema, a `…ToolDefinition` and a `handle…` function that follows the existing order (key → rate limit → parse → fetch). Register it in `createServer` in `server.ts`, export it from `index.ts`, add tests in `tests/tools/` with a fake `fetch`. |
-| Point at your own API | Run it on `localhost`/`127.0.0.1` and set `JUSTFIXIT_API_URL`. Remote hosts outside the allowlist are rejected by design; changing `ALLOWED_API_HOSTS` is a security-relevant change and needs review. |
-| Embed the server | Import `createServer` / `startHttpServer` from `@justfixit/mcp-server` and pass your own `ServerConfig` and `fetch`. |
+| Point at your own API | Run it on `localhost`/`127.0.0.1` and set `JUSTFIXIT_API_URL`, or for a self-hosted HTTPS backend set both `JUSTFIXIT_API_URL` and `JUSTFIXIT_ALLOWED_API_HOSTS`. |
+| Embed the server | Import `createServer` / `startHttpServer` from `@justfixit/mcp-server` and pass your own `ServerConfig`, `fetch`, and (for HTTP execution) `verifyOutOfBandApproval`. |
 | Turn on caching / offline queue / audit | Construct `LruCache`, `OfflineQueue`, `AuditLog` in `createServer` and pass them to the handlers (they already accept them). Add a drain trigger for the queue. **TODO** for maintainers. |
 | Add observability | Set `SENTRY_DSN` and/or `GCP_PROJECT_ID` for your own projects. |
 

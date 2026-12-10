@@ -11,23 +11,44 @@
 
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
+import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { loadConfig, isLoopbackAddress, type ServerConfig } from "./config.js";
+import {
+  loadConfig,
+  isLoopbackAddress,
+  parseHttpAuthToken,
+  type ServerConfig,
+} from "./config.js";
 import { RateLimiter } from "./auth.js";
 import { captureMcpError } from "./observability.js";
 
 import { handleDiagnose } from "./tools/diagnose.js";
 import { handleGetFix } from "./tools/get-fix.js";
-import { handleExecuteFix, type ElicitResult } from "./tools/execute-fix.js";
+import {
+  handleExecuteFix,
+  buildExecuteFixElicitationRequest,
+  type ElicitResult,
+  type OutOfBandApprovalVerifier,
+} from "./tools/execute-fix.js";
 import { handleReportOutcome } from "./tools/report-outcome.js";
 import { handleSearch } from "./tools/search.js";
 import { handleHealth } from "./tools/health.js";
+
+/** Optional server wiring controls (e.g. out-of-band human approval for HTTP). */
+export interface CreateServerOptions {
+  /**
+   * Server-verified out-of-band human approval verifier used when
+   * `justfixit_execute_fix` is invoked over Streamable HTTP transport.
+   * When omitted on HTTP transport, `justfixit_execute_fix` fails closed.
+   */
+  verifyOutOfBandApproval?: OutOfBandApprovalVerifier;
+}
 
 // ─── Create and configure the MCP server ─────────────────────────
 
@@ -35,6 +56,7 @@ export function createServer(
   config: ServerConfig = loadConfig(),
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
   sharedRateLimiter?: RateLimiter,
+  options?: CreateServerOptions,
 ) {
   const rateLimiter = sharedRateLimiter ?? new RateLimiter(config.rateLimitPerMinute);
 
@@ -137,13 +159,14 @@ export function createServer(
   );
 
   // ── Tool 3: justfixit_execute_fix ───────────────────────────────
-  // Uses MCP elicitation to obtain real user consent before execution.
-  // The user sees a confirmation dialog — no more trusting the agent
-  // to pass user_confirmed=true.
+  // Over stdio: interactive MCP elicitation obtains human consent before
+  // forwarding the approval request to the configured Repair API.
+  // Over HTTP: in-band elicitation is disabled so an HTTP caller cannot
+  // approve its own request; requires a server-verified out-of-band verifier.
 
   server.tool(
     "justfixit_execute_fix",
-    "Execute a fix package on the user's system. User consent is obtained via a confirmation dialog before any changes are made. Validates package signature and delegates to the local repair agent.",
+    "Forward an authenticated fix approval request to the configured Repair API. Over stdio, interactive human consent is required via MCP elicitation. Over Streamable HTTP, in-band elicitation is disabled and a server-verified out-of-band human approval channel is required. This MCP server does not verify JFX signatures, create snapshots, or execute repairs locally.",
     {
       package_id: z.string().describe("The ID of the JFX package to execute."),
       package_version: z.string().describe("The version of the JFX package."),
@@ -153,38 +176,38 @@ export function createServer(
         .describe("Single-use server-issued confirmation token returned by justfixit_get_fix."),
     },
     async (params) => {
-      // Build elicitation function that requests consent from the user
-      // through the MCP protocol's elicitation UI.
-      const elicitConsent = async (p: { package_id: string; package_version: string }) => {
-        return (server as unknown as { server: { elicitInput: (opts: Record<string, unknown>) => Promise<ElicitResult> } }).server.elicitInput({
-          message: [
-            `justfixit.AI wants to execute a repair on your system.`,
-            ``,
-            `Fix: ${p.package_id} v${p.package_version}`,
-            ``,
-            `Before proceeding:`,
-            `• A system snapshot will be created (you can roll back)`,
-            `• The fix package signature will be verified`,
-            `• System health will be monitored throughout`,
-            ``,
-            `Do you approve this fix?`,
-          ].join("\n"),
-          requestedSchema: {
-            type: "object" as const,
-            properties: {
-              confirm_execution: {
-                type: "boolean" as const,
-                title: "I approve this fix",
-                description:
-                  "Check this box to confirm you want to execute this fix. A snapshot will be created before any changes.",
-              },
-            },
-            required: ["confirm_execution"],
+      if (config.transport === "http") {
+        // SECURITY (`BUG-059` / `#114`): Never wire in-band MCP elicitation on
+        // HTTP transport — an HTTP client could answer its own consent prompt.
+        return await handleExecuteFix(
+          params,
+          config,
+          rateLimiter,
+          fetchFn,
+          undefined,
+          undefined,
+          {
+            transport: "http",
+            verifyOutOfBandApproval: options?.verifyOutOfBandApproval,
           },
-        });
+        ) as unknown as CallToolResult;
+      }
+
+      // Stdio interactive human elicitation with accurate trust-boundary copy.
+      const elicitConsent = async (p: { package_id: string; package_version: string }) => {
+        const request = buildExecuteFixElicitationRequest(p, config.apiUrl);
+        return (server as unknown as { server: { elicitInput: (opts: Record<string, unknown>) => Promise<ElicitResult> } }).server.elicitInput(request);
       };
 
-      return await handleExecuteFix(params, config, rateLimiter, fetchFn, undefined, elicitConsent) as unknown as CallToolResult;
+      return await handleExecuteFix(
+        params,
+        config,
+        rateLimiter,
+        fetchFn,
+        undefined,
+        elicitConsent,
+        { transport: "stdio" },
+      ) as unknown as CallToolResult;
     },
   );
 
@@ -195,11 +218,11 @@ export function createServer(
     "Report the outcome of a fix execution. Sends anonymized results to the learning engine.",
     {
       fix_id: z.string().describe("The fix package ID."),
-      execution_id: z.string().optional().describe("The execution ID from execute_fix result."),
-      problem_id: z.string().optional().describe("The problem ID from the diagnosis."),
+      execution_id: z.string().min(1).describe("The execution ID returned by justfixit_execute_fix."),
+      problem_id: z.string().optional().describe("Optional problem ID from the diagnosis."),
       outcome: z.enum(["success", "failure", "partial", "rollback"]).describe("The outcome of the fix."),
       health_delta: z.number().describe("Change in system health score after the fix."),
-      execution_time_seconds: z.number().nonnegative().optional().describe("How long the fix took, in seconds."),
+      execution_time_seconds: z.number().nonnegative().optional().describe("Optional duration of the fix execution, in seconds."),
     },
     async (params) => {
       return await handleReportOutcome(params, config, rateLimiter, fetchFn) as unknown as CallToolResult;
@@ -264,22 +287,192 @@ const ALLOWED_ORIGINS = new Set([
 
 const STATIC_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, mcp-session-id, Last-Event-ID, mcp-protocol-version",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, mcp-session-id, Last-Event-ID, mcp-protocol-version",
   "Access-Control-Expose-Headers": "mcp-session-id",
 };
 
-function setCorsHeaders(res: ServerResponse, req?: IncomingMessage): void {
+function setCorsHeaders(
+  res: ServerResponse,
+  req: IncomingMessage | undefined,
+  allowedOrigins: ReadonlySet<string>,
+): void {
   for (const [key, value] of Object.entries(STATIC_CORS_HEADERS)) {
     res.setHeader(key, value);
   }
 
   const origin = req?.headers.origin;
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (typeof origin === "string" && allowedOrigins.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   }
-  // If origin is not in allowlist, no Access-Control-Allow-Origin header
-  // is set, so the browser will block the response (CORS policy).
+}
+
+// ─── Inbound HTTP authentication, Host & Origin guards (#114) ────
+
+function normalizeBareHostname(raw: string): string {
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+/**
+ * SECURITY (`BUG-059` / `#114`): Fail closed at HTTP startup when the inbound
+ * Bearer credential (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`) is missing, contains any
+ * whitespace (including leading/trailing), is shorter than 32 characters, or
+ * has insufficient character diversity.
+ */
+export function validateHttpAuthRequirement(config: ServerConfig): void {
+  try {
+    parseHttpAuthToken(config.httpAuthToken, true);
+  } catch (err) {
+    throw new Error(
+      `[justfixit] SECURITY: ${err instanceof Error ? err.message : "Invalid JUSTFIXIT_MCP_HTTP_AUTH_TOKEN"}`,
+      { cause: err },
+    );
+  }
+}
+
+/**
+ * Verify an HTTP `Authorization: Bearer <token>` header against `expectedToken`
+ * using strict RFC 9110 single-space parsing (case-insensitive scheme, no
+ * leading/trailing padding, tabs, or extra spaces) and constant-time comparison
+ * (`crypto.timingSafeEqual`).
+ */
+export function verifyBearerAuthorization(
+  authHeader: string | string[] | undefined,
+  expectedToken: string,
+): boolean {
+  if (typeof authHeader !== "string") {
+    return false;
+  }
+  const match = /^Bearer (\S+)$/i.exec(authHeader);
+  if (!match) {
+    return false;
+  }
+  const candidate = match[1];
+  const candidateHash = createHash("sha256").update(candidate, "utf8").digest();
+  const expectedHash = createHash("sha256").update(expectedToken, "utf8").digest();
+  if (!timingSafeEqual(candidateHash, expectedHash)) {
+    return false;
+  }
+  const candidateBuf = Buffer.from(candidate, "utf8");
+  const expectedBuf = Buffer.from(expectedToken, "utf8");
+  return candidateBuf.length === expectedBuf.length && timingSafeEqual(candidateBuf, expectedBuf);
+}
+
+/**
+ * Build the allowed `Host` header hostname set for an HTTP listener.
+ */
+export function buildAllowedHostHeaderSet(config: ServerConfig): Set<string> {
+  const allowed = new Set<string>();
+  const bindHost = normalizeBareHostname(config.host);
+
+  if (
+    isLoopbackAddress(bindHost) ||
+    bindHost === "0.0.0.0" ||
+    bindHost === "::" ||
+    bindHost === ""
+  ) {
+    allowed.add("localhost");
+    allowed.add("127.0.0.1");
+    allowed.add("::1");
+  } else {
+    allowed.add(bindHost);
+  }
+
+  for (const extra of config.httpAllowedHosts ?? []) {
+    const normalized = normalizeBareHostname(extra);
+    if (normalized) {
+      allowed.add(normalized);
+    }
+  }
+
+  return allowed;
+}
+
+/**
+ * Validate the incoming HTTP `Host` header against the configured host/port
+ * allowlist to block DNS-rebinding attacks (`BUG-059` / `#114`).
+ *
+ * Rejects missing/padded values, trailing colons, trailing dots (`localhost.`),
+ * leading-zero ports (`003001`), and non-canonical IPv4/host forms.
+ */
+export function validateHostHeader(
+  hostHeader: string | string[] | undefined,
+  allowedHosts: ReadonlySet<string>,
+  expectedPort: number,
+  useTls: boolean,
+): boolean {
+  if (typeof hostHeader !== "string") {
+    return false;
+  }
+  if (!hostHeader || /[\s/@?#\\]/.test(hostHeader) || hostHeader.endsWith(":")) {
+    return false;
+  }
+
+  // Extract raw host and optional decimal port without silent normalization.
+  let rawHost: string;
+  let rawPort: string | undefined;
+  if (hostHeader.startsWith("[")) {
+    const ipv6Match = /^(\[[0-9a-fA-F:]+\])(?::(\d+))?$/.exec(hostHeader);
+    if (!ipv6Match) {
+      return false;
+    }
+    rawHost = ipv6Match[1];
+    rawPort = ipv6Match[2];
+  } else {
+    const hostMatch = /^([^:]+)(?::(\d+))?$/.exec(hostHeader);
+    if (!hostMatch) {
+      return false;
+    }
+    rawHost = hostMatch[1];
+    rawPort = hostMatch[2];
+  }
+
+  // Reject trailing dot (e.g. `localhost.` / `127.0.0.1.`) and leading-zero ports.
+  if (rawHost.endsWith(".")) {
+    return false;
+  }
+  if (rawPort !== undefined && /^0/.test(rawPort)) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(`${useTls ? "https" : "http"}://${hostHeader}`);
+  } catch {
+    return false;
+  }
+
+  if (
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.pathname !== "/" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  ) {
+    return false;
+  }
+
+  // Reject non-canonical IPv4/hostname encodings (e.g. 0177.0.0.1, 127.1, 2130706433).
+  if (rawHost.toLowerCase() !== parsed.hostname.toLowerCase()) {
+    return false;
+  }
+
+  const hostname = normalizeBareHostname(parsed.hostname);
+  if (!hostname || !allowedHosts.has(hostname)) {
+    return false;
+  }
+
+  const defaultPort = useTls ? 443 : 80;
+  const effectivePort = rawPort !== undefined ? Number(rawPort) : defaultPort;
+  if (!Number.isSafeInteger(effectivePort) || effectivePort !== expectedPort) {
+    return false;
+  }
+
+  return true;
 }
 
 // ─── HTTP transport: Streamable HTTP server ──────────────────────
@@ -368,17 +561,38 @@ export const MCP_SESSION_MIN_IDLE_BEFORE_EVICTION_MS = 60_000;
 export async function startHttpServer(
   config: ServerConfig = loadConfig(),
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
+  options?: CreateServerOptions,
 ): Promise<HttpServerHandle> {
-  validateTlsRequirement(config);
+  // Always treat servers launched via startHttpServer as HTTP transport so
+  // in-band MCP elicitation cannot be self-approved by an HTTP client.
+  const httpConfig: ServerConfig = {
+    ...config,
+    transport: "http",
+  };
 
-  const { server: mcpServer, rateLimiter } = createServer(config, fetchFn);
+  validateTlsRequirement(httpConfig);
+  validateHttpAuthRequirement(httpConfig);
+
+  const expectedHttpToken = httpConfig.httpAuthToken!;
+  const allowedOrigins = new Set<string>([
+    ...ALLOWED_ORIGINS,
+    ...(httpConfig.httpAllowedOrigins ?? []),
+  ]);
+  const allowedHosts = buildAllowedHostHeaderSet(httpConfig);
+
+  const { server: mcpServer, rateLimiter } = createServer(
+    httpConfig,
+    fetchFn,
+    undefined,
+    options,
+  );
 
   // Primary transport for stateless mode (enableSessions=false) and backward-compatible handle.
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });
 
-  if (!config.enableSessions) {
+  if (!httpConfig.enableSessions) {
     await mcpServer.connect(transport);
   }
 
@@ -414,21 +628,41 @@ export async function startHttpServer(
     if (entry) entry.lastSeen = Date.now();
   };
 
-  const sweepTimer = config.enableSessions
+  const sweepTimer = httpConfig.enableSessions
     ? setInterval(() => sweepIdleSessions(), MCP_SESSION_SWEEP_INTERVAL_MS)
     : undefined;
   sweepTimer?.unref?.();
 
-  const useTls = !!config.tls;
+  const useTls = !!httpConfig.tls;
   const protocol = useTls ? "https" : "http";
+  let boundPort = httpConfig.port;
 
   const requestHandler = async (req: IncomingMessage, res: ServerResponse) => {
     try {
-      const url = new URL(req.url ?? "/", `${protocol}://${req.headers.host ?? "localhost"}`);
+      // 1. SECURITY (`BUG-059` / `#114`): Validate Host header against bound
+      // host/port allowlist to prevent DNS-rebinding attacks.
+      if (!validateHostHeader(req.headers.host, allowedHosts, boundPort, useTls)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Forbidden: invalid Host header" }));
+        return;
+      }
 
-      // CORS preflight
+      // 2. SECURITY (`BUG-059` / `#114`): Strictly reject any non-allowlisted
+      // Origin header with 403 (never silently process cross-origin requests).
+      const rawOrigin = req.headers.origin;
+      if (rawOrigin !== undefined) {
+        if (typeof rawOrigin !== "string" || !allowedOrigins.has(rawOrigin)) {
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Forbidden: Origin not allowed" }));
+          return;
+        }
+      }
+
+      const url = new URL(req.url ?? "/", `${protocol}://${req.headers.host}`);
+
+      // CORS preflight (Host and Origin already validated above)
       if (req.method === "OPTIONS") {
-        setCorsHeaders(res, req);
+        setCorsHeaders(res, req, allowedOrigins);
         res.writeHead(204);
         res.end();
         return;
@@ -436,7 +670,7 @@ export async function startHttpServer(
 
       // Health check endpoint
       if (url.pathname === "/health") {
-        setCorsHeaders(res, req);
+        setCorsHeaders(res, req, allowedOrigins);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
@@ -449,9 +683,18 @@ export async function startHttpServer(
         return;
       }
 
-      // MCP endpoint — delegate to StreamableHTTPServerTransport
+      // MCP endpoint — require inbound Bearer authentication BEFORE body parsing or session handling
       if (url.pathname === "/mcp") {
-        setCorsHeaders(res, req);
+        setCorsHeaders(res, req, allowedOrigins);
+
+        if (!verifyBearerAuthorization(req.headers.authorization, expectedHttpToken)) {
+          res.writeHead(401, {
+            "Content-Type": "application/json",
+            "WWW-Authenticate": "Bearer",
+          });
+          res.end(JSON.stringify({ error: "Unauthorized" }));
+          return;
+        }
 
         const rawSessionHeader = req.headers["mcp-session-id"];
         const sessionId =
@@ -488,7 +731,7 @@ export async function startHttpServer(
             return;
           }
 
-          if (!config.enableSessions) {
+          if (!httpConfig.enableSessions) {
             await transport.handleRequest(req, res, parsedBody);
             return;
           }
@@ -561,7 +804,7 @@ export async function startHttpServer(
             return;
           }
 
-          const sessionServer = createServer(config, fetchFn, rateLimiter).server;
+          const sessionServer = createServer(httpConfig, fetchFn, rateLimiter, options).server;
           const sessionTransport = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             onsessioninitialized: (sid) => {
@@ -586,7 +829,7 @@ export async function startHttpServer(
         }
 
         // GET and DELETE
-        if (!config.enableSessions) {
+        if (!httpConfig.enableSessions) {
           await transport.handleRequest(req, res);
           return;
         }
@@ -615,7 +858,7 @@ export async function startHttpServer(
       }
 
       // 404 for all other paths
-      setCorsHeaders(res, req);
+      setCorsHeaders(res, req, allowedOrigins);
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Not found" }));
     } catch (err) {
@@ -632,8 +875,8 @@ export async function startHttpServer(
   let httpServer: Server;
   if (useTls) {
     const tlsOptions = {
-      cert: readFileSync(config.tls!.certPath),
-      key: readFileSync(config.tls!.keyPath),
+      cert: readFileSync(httpConfig.tls!.certPath),
+      key: readFileSync(httpConfig.tls!.keyPath),
     };
     httpServer = createHttpsServer(tlsOptions, requestHandler);
   } else {
@@ -641,15 +884,19 @@ export async function startHttpServer(
   }
 
   await new Promise<void>((resolve) => {
-    httpServer.listen(config.port, config.host, () => {
+    httpServer.listen(httpConfig.port, httpConfig.host, () => {
+      const addr = httpServer.address();
+      if (addr && typeof addr !== "string") {
+        boundPort = (addr as AddressInfo).port;
+      }
       resolve();
     });
   });
 
-  if (config.logLevel === "debug" || config.logLevel === "info") {
+  if (httpConfig.logLevel === "debug" || httpConfig.logLevel === "info") {
     console.error(
-      `[justfixit] MCP server started (transport=${protocol}, host=${config.host}, port=${config.port}, ` +
-        `sessions=${config.enableSessions}, mode=${config.mode}, api=${config.apiUrl})`,
+      `[justfixit] MCP server started (transport=${protocol}, host=${httpConfig.host}, port=${boundPort}, ` +
+        `sessions=${httpConfig.enableSessions}, mode=${httpConfig.mode}, api=${httpConfig.apiUrl})`,
     );
   }
 

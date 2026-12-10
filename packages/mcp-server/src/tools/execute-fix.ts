@@ -1,16 +1,27 @@
 /**
- * justfixit_execute_fix — Validates input, obtains real human consent
- * via MCP elicitation, and delegates execution to local agent via Repair API.
+ * justfixit_execute_fix — Validates input, enforces transport-appropriate human
+ * consent, and forwards an authenticated approval request to the configured
+ * Repair API (`POST /api/v1/fix/execute`).
  *
- * Security invariant (fail-closed, BUG-050 / #90):
- *   MCP elicitation (spec 2025-06-18+) is the ONLY accepted interactive
- *   consent channel. Caller- or LLM-supplied `user_confirmed` flags are NEVER
- *   trusted for authorization. If elicitation is unavailable or throws an
- *   error, execution fails closed and instructs out-of-band human approval.
+ * Security invariants (fail-closed):
+ * - Caller- or LLM-supplied `user_confirmed` flags are NEVER trusted for
+ *   authorization (`BUG-050` / `#90`).
+ * - Over **stdio** transport, interactive MCP elicitation (spec 2025-06-18+) is
+ *   required. If elicitation is unavailable, declines/cancels, or throws,
+ *   execution fails closed with zero API calls.
+ * - Over **Streamable HTTP** transport, in-band MCP elicitation is DISABLED
+ *   because the HTTP caller is on the remote side of the socket and could
+ *   approve its own repair request (`BUG-059` / `#114`). Execution over HTTP
+ *   fails closed unless a server-verified out-of-band human approval verifier
+ *   explicitly approves the request.
+ * - Honest trust boundary (`justfixit-mcp#11`): this MCP server ONLY forwards
+ *   authenticated approval requests to `config.apiUrl`; it does NOT execute
+ *   repairs locally, create snapshots, verify JFX signatures, or monitor
+ *   system health.
  */
 
 import { z } from "zod";
-import type { ServerConfig } from "../config.js";
+import type { ServerConfig, TransportMode } from "../config.js";
 import { authHeaders, validateApiKey, RateLimiter } from "../auth.js";
 import { fetchWithRetry } from "../retry.js";
 import { AuditLog, maskApiKey, sanitizeInput } from "../audit.js";
@@ -26,14 +37,81 @@ export interface ElicitResult {
 }
 
 /**
- * Function that requests user consent via MCP elicitation.
- * Called with package details so the consent dialog can show what
- * the user is approving.
+ * Function that requests interactive human consent via MCP elicitation
+ * (stdio transport only).
  */
 export type ElicitConsentFn = (params: {
   package_id: string;
   package_version: string;
 }) => Promise<ElicitResult>;
+
+/** Result from a server-verified out-of-band human approval channel. */
+export interface OutOfBandApprovalResult {
+  approved: boolean;
+  reason?: string;
+}
+
+/**
+ * Server-side verifier for out-of-band human approval (required for
+ * `justfixit_execute_fix` over Streamable HTTP transport so an HTTP caller
+ * cannot approve its own request via in-band elicitation).
+ */
+export type OutOfBandApprovalVerifier = (params: {
+  package_id: string;
+  package_version: string;
+  confirmation_token?: string;
+}) => Promise<OutOfBandApprovalResult> | OutOfBandApprovalResult;
+
+/** Transport and out-of-band approval options for {@link handleExecuteFix}. */
+export interface ExecuteFixConsentOptions {
+  /** Active transport context (defaults to `config.transport`). */
+  transport?: TransportMode;
+  /** Server-verified out-of-band human approval verifier for HTTP transport. */
+  verifyOutOfBandApproval?: OutOfBandApprovalVerifier;
+}
+
+/**
+ * Build the stdio MCP elicitation consent prompt for `justfixit_execute_fix`.
+ *
+ * States only what this MCP server actually guarantees (forwarding an
+ * authenticated approval request to `apiUrl`) and explicitly attributes
+ * snapshot creation, cryptographic signature verification, and health
+ * monitoring to the downstream Repair API / local repair agent.
+ */
+export function buildExecuteFixElicitationRequest(
+  params: { package_id: string; package_version: string },
+  apiUrl: string,
+) {
+  return {
+    message: [
+      `Confirm forwarding a fix approval request to the configured Repair API.`,
+      ``,
+      `Fix package: ${params.package_id} v${params.package_version}`,
+      `Target API:  ${apiUrl}`,
+      ``,
+      `What this MCP server does:`,
+      `• Forwards an authenticated approval request (POST /api/v1/fix/execute) to the target Repair API above.`,
+      ``,
+      `What this MCP server does NOT perform:`,
+      `• This MCP server does not execute repairs locally, create system snapshots, verify JFX cryptographic signatures, or monitor system health.`,
+      `• Snapshot creation, signature verification, rollback, and health monitoring are enforced separately by the downstream Repair API and/or local repair agent (justfixit-agent) if and when execution occurs.`,
+      ``,
+      `Do you approve forwarding this request?`,
+    ].join("\n"),
+    requestedSchema: {
+      type: "object" as const,
+      properties: {
+        confirm_execution: {
+          type: "boolean" as const,
+          title: "I approve forwarding this fix request",
+          description:
+            "Check this box to authorize this MCP server to forward your approval for this fix package to the configured Repair API.",
+        },
+      },
+      required: ["confirm_execution"],
+    },
+  };
+}
 
 // ─── Zod schemas ────────────────────────────────────────────────
 
@@ -66,7 +144,7 @@ export type ExecuteFixInput = z.infer<typeof ExecuteFixInputSchema>;
 export const executeFixToolDefinition = {
   name: "justfixit_execute_fix",
   description:
-    "Execute a fix package on the user's system. User consent is obtained via MCP elicitation — the user sees a confirmation dialog before any changes are made. Validates package signature and delegates to the local repair agent.",
+    "Forward an authenticated fix approval request to the configured Repair API. Over stdio, interactive human consent is required via MCP elicitation. Over Streamable HTTP, in-band elicitation is disabled and a server-verified out-of-band human approval channel is required. This MCP server does not verify JFX signatures, create snapshots, or execute repairs locally; those controls belong to the downstream Repair API and local repair agent.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -90,6 +168,7 @@ export async function handleExecuteFix(
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
   auditLog?: AuditLog,
   elicitConsent?: ElicitConsentFn,
+  consentOptions?: ExecuteFixConsentOptions,
 ) {
   return withToolSpan("execute_fix", async () => {
   const startTime = Date.now();
@@ -122,92 +201,176 @@ export async function handleExecuteFix(
     };
   }
 
-  // ── Consent gate: MCP elicitation ONLY (fail-closed) ──────────
-  // SECURITY (BUG-050 / #90): Never trust caller/LLM-asserted `user_confirmed`.
-  // When elicitation is absent or fails, reject execution and instruct
-  // out-of-band human approval instead of falling back to input flags.
+  // ── Consent gate (transport-separated, fail-closed) ───────────
+  // SECURITY (BUG-050 / #90 & BUG-059 / #114):
+  // - Never trust caller/LLM-asserted `user_confirmed`.
+  // - Over Streamable HTTP transport, NEVER accept in-band MCP elicitation
+  //   because the HTTP caller can answer its own elicitation and self-approve.
+  //   Require an explicit server-verified out-of-band human approval verifier.
+  // - Over stdio transport, require interactive MCP elicitation.
 
-  if (!elicitConsent) {
-    auditLog?.record({
-      timestamp: new Date().toISOString(),
-      tool: "justfixit_execute_fix",
-      apiKeyMasked: maskApiKey(config.apiKey),
-      input: sanitizeInput(parsed.data),
-      result: "error",
-      errorMessage: "consent_unavailable: MCP elicitation is unavailable; caller-asserted user_confirmed is ignored",
-      durationMs: Date.now() - startTime,
-    });
+  // Monotonic HTTP guard: once either config or options indicates HTTP transport,
+  // in-band elicitation can never be re-enabled via a stdio override.
+  const isHttpTransport =
+    config.transport === "http" || consentOptions?.transport === "http";
+  let consentMethod: "elicitation" | "out_of_band";
 
-    return {
-      isError: true,
-      content: [
-        {
-          type: "text" as const,
-          text: JSON.stringify({
-            error:
-              "Execution rejected: interactive MCP elicitation is unavailable. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or use an MCP client that supports elicitation.",
-          }),
-        },
-      ],
-    };
-  }
-
-  try {
-    const elicitResult = await elicitConsent({
-      package_id: parsed.data.package_id,
-      package_version: parsed.data.package_version,
-    });
-
-    if (!(elicitResult.action === "accept" && elicitResult.content?.confirm_execution === true)) {
-      // User declined, cancelled, or didn't check the confirm box
-      const reason = elicitResult.action === "decline"
-        ? "User declined the fix execution."
-        : elicitResult.action === "cancel"
-          ? "User cancelled the consent dialog."
-          : "User did not confirm execution in the consent dialog.";
-
+  if (isHttpTransport) {
+    const verifyOutOfBand = consentOptions?.verifyOutOfBandApproval;
+    if (!verifyOutOfBand) {
       auditLog?.record({
         timestamp: new Date().toISOString(),
         tool: "justfixit_execute_fix",
         apiKeyMasked: maskApiKey(config.apiKey),
         input: sanitizeInput(parsed.data),
         result: "error",
-        errorMessage: `consent_denied: ${reason}`,
+        errorMessage: "http_consent_unavailable: in-band elicitation is disabled over HTTP transport",
         durationMs: Date.now() - startTime,
       });
 
       return {
         isError: true,
-        content: [{ type: "text" as const, text: JSON.stringify({ error: reason }) }],
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              error:
+                "Execution rejected: in-band MCP elicitation is disabled over Streamable HTTP transport because an HTTP caller can self-approve its own request. Use stdio transport for interactive human elicitation or configure a server-verified out-of-band human approval channel.",
+            }),
+          },
+        ],
       };
     }
-  } catch (err: unknown) {
-    // Elicitation failed (client doesn't support it, transport error, etc.) — fail closed.
-    auditLog?.record({
-      timestamp: new Date().toISOString(),
-      tool: "justfixit_execute_fix",
-      apiKeyMasked: maskApiKey(config.apiKey),
-      input: sanitizeInput(parsed.data),
-      result: "error",
-      errorMessage: `elicitation_failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-      durationMs: Date.now() - startTime,
-    });
 
-    return {
-      isError: true,
-      content: [
-        {
-          type: "text" as const,
-          text: JSON.stringify({
-            error:
-              "Execution rejected: user consent could not be obtained because MCP elicitation failed. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or retry with an MCP client that supports elicitation.",
-          }),
-        },
-      ],
-    };
+    try {
+      const approval = await verifyOutOfBand({
+        package_id: parsed.data.package_id,
+        package_version: parsed.data.package_version,
+        confirmation_token: parsed.data.confirmation_token,
+      });
+      if (!approval.approved) {
+        const reason = approval.reason?.trim() || "Out-of-band human approval was not granted.";
+        auditLog?.record({
+          timestamp: new Date().toISOString(),
+          tool: "justfixit_execute_fix",
+          apiKeyMasked: maskApiKey(config.apiKey),
+          input: sanitizeInput(parsed.data),
+          result: "error",
+          errorMessage: `http_consent_denied: ${reason}`,
+          durationMs: Date.now() - startTime,
+        });
+        return {
+          isError: true,
+          content: [{ type: "text" as const, text: JSON.stringify({ error: `Execution rejected: ${reason}` }) }],
+        };
+      }
+      consentMethod = "out_of_band";
+    } catch (err: unknown) {
+      auditLog?.record({
+        timestamp: new Date().toISOString(),
+        tool: "justfixit_execute_fix",
+        apiKeyMasked: maskApiKey(config.apiKey),
+        input: sanitizeInput(parsed.data),
+        result: "error",
+        errorMessage: `http_consent_failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+        durationMs: Date.now() - startTime,
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              error:
+                "Execution rejected: server-side out-of-band human approval verification failed.",
+            }),
+          },
+        ],
+      };
+    }
+  } else {
+    if (!elicitConsent) {
+      auditLog?.record({
+        timestamp: new Date().toISOString(),
+        tool: "justfixit_execute_fix",
+        apiKeyMasked: maskApiKey(config.apiKey),
+        input: sanitizeInput(parsed.data),
+        result: "error",
+        errorMessage: "consent_unavailable: MCP elicitation is unavailable; caller-asserted user_confirmed is ignored",
+        durationMs: Date.now() - startTime,
+      });
+
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              error:
+                "Execution rejected: interactive MCP elicitation is unavailable. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or use an MCP client that supports elicitation.",
+            }),
+          },
+        ],
+      };
+    }
+
+    try {
+      const elicitResult = await elicitConsent({
+        package_id: parsed.data.package_id,
+        package_version: parsed.data.package_version,
+      });
+
+      if (!(elicitResult.action === "accept" && elicitResult.content?.confirm_execution === true)) {
+        // User declined, cancelled, or didn't check the confirm box
+        const reason = elicitResult.action === "decline"
+          ? "User declined the fix execution."
+          : elicitResult.action === "cancel"
+            ? "User cancelled the consent dialog."
+            : "User did not confirm execution in the consent dialog.";
+
+        auditLog?.record({
+          timestamp: new Date().toISOString(),
+          tool: "justfixit_execute_fix",
+          apiKeyMasked: maskApiKey(config.apiKey),
+          input: sanitizeInput(parsed.data),
+          result: "error",
+          errorMessage: `consent_denied: ${reason}`,
+          durationMs: Date.now() - startTime,
+        });
+
+        return {
+          isError: true,
+          content: [{ type: "text" as const, text: JSON.stringify({ error: reason }) }],
+        };
+      }
+    } catch (err: unknown) {
+      // Elicitation failed (client doesn't support it, transport error, etc.) — fail closed.
+      auditLog?.record({
+        timestamp: new Date().toISOString(),
+        tool: "justfixit_execute_fix",
+        apiKeyMasked: maskApiKey(config.apiKey),
+        input: sanitizeInput(parsed.data),
+        result: "error",
+        errorMessage: `elicitation_failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+        durationMs: Date.now() - startTime,
+      });
+
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              error:
+                "Execution rejected: user consent could not be obtained because MCP elicitation failed. Caller-supplied user_confirmed flags are not trusted for authorization; obtain out-of-band human approval or retry with an MCP client that supports elicitation.",
+            }),
+          },
+        ],
+      };
+    }
+
+    consentMethod = "elicitation";
   }
-
-  const consentMethod = "elicitation" as const;
 
   // ── Execute the fix ───────────────────────────────────────────
 

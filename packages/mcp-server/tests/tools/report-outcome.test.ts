@@ -17,6 +17,7 @@ import {
 describe("justfixit_report_outcome", () => {
   const validInput = {
     fix_id: "fix_001",
+    execution_id: "exec_real_001",
     outcome: "success" as const,
     health_delta: 15,
     execution_time_seconds: 45,
@@ -59,20 +60,49 @@ describe("justfixit_report_outcome", () => {
     expect(body.execution_time_seconds).toBe(45);
   });
 
-  it("derives execution_id and problem_id from fix_id when not provided", async () => {
+  it("omits optional problem_id and execution_time_seconds instead of fabricating values (justfixit-mcp#11)", async () => {
     const recorder = mockFetchWithRecorder();
     recorder.setResponse(200, reportOutcomeApiResponse);
 
-    await handleReportOutcome(
-      validInput,
+    const result = await handleReportOutcome(
+      {
+        fix_id: "fix_001",
+        execution_id: "exec_real_001",
+        outcome: "success",
+        health_delta: 15,
+      },
       testConfig(),
       testRateLimiter(),
       recorder.fetch,
     );
 
+    expect(result.isError).toBeUndefined();
     const body = JSON.parse(recorder.calls[0].init.body as string);
-    expect(body.execution_id).toBe("exec_fix_001");
-    expect(body.problem_id).toBe("prob_fix_001");
+    expect(body).toEqual({
+      execution_id: "exec_real_001",
+      fix_id: "fix_001",
+      outcome: "success",
+      health_delta: 15,
+    });
+    expect("problem_id" in body).toBe(false);
+    expect("execution_time_seconds" in body).toBe(false);
+  });
+
+  it("rejects missing execution_id fail-closed instead of inventing synthetic exec_<fix_id>", async () => {
+    const recorder = mockFetchWithRecorder();
+    const result = await handleReportOutcome(
+      {
+        fix_id: "fix_001",
+        outcome: "success",
+        health_delta: 15,
+      },
+      testConfig(),
+      testRateLimiter(),
+      recorder.fetch,
+    );
+
+    expect(result.isError).toBe(true);
+    expect(recorder.calls).toHaveLength(0);
   });
 
   it("works without execution_time_seconds", async () => {
@@ -103,7 +133,7 @@ describe("justfixit_report_outcome", () => {
 
   it("rejects missing fix_id", async () => {
     const result = await handleReportOutcome(
-      { outcome: "success", health_delta: 10 },
+      { execution_id: "exec_real_001", outcome: "success", health_delta: 10 },
       testConfig(),
       testRateLimiter(),
       mockFetch(200, {}),
@@ -123,7 +153,7 @@ describe("justfixit_report_outcome", () => {
 
   it("rejects missing health_delta", async () => {
     const result = await handleReportOutcome(
-      { fix_id: "fix_001", outcome: "success" },
+      { fix_id: "fix_001", execution_id: "exec_real_001", outcome: "success" },
       testConfig(),
       testRateLimiter(),
       mockFetch(200, {}),

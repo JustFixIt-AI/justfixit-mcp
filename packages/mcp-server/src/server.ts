@@ -177,7 +177,7 @@ export function createServer(
     },
     async (params) => {
       if (config.transport === "http") {
-        // SECURITY (`BUG-059` / `#114`): Never wire in-band MCP elicitation on
+        // SECURITY: Never wire in-band MCP elicitation on
         // HTTP transport — an HTTP client could answer its own consent prompt.
         return await handleExecuteFix(
           params,
@@ -318,7 +318,7 @@ function normalizeBareHostname(raw: string): string {
 }
 
 /**
- * SECURITY (`BUG-059` / `#114`): Fail closed at HTTP startup when the inbound
+ * SECURITY: Fail closed at HTTP startup when the inbound
  * Bearer credential (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`) is missing, contains any
  * whitespace (including leading/trailing), is shorter than 32 characters, or
  * has insufficient character diversity.
@@ -394,7 +394,7 @@ export function buildAllowedHostHeaderSet(config: ServerConfig): Set<string> {
 
 /**
  * Validate the incoming HTTP `Host` header against the configured host/port
- * allowlist to block DNS-rebinding attacks (`BUG-059` / `#114`).
+ * allowlist to block DNS-rebinding attacks.
  *
  * Rejects missing/padded values, trailing colons, trailing dots (`localhost.`),
  * leading-zero ports (`003001`), and non-canonical IPv4/host forms.
@@ -680,7 +680,7 @@ export async function startHttpServer(
 
   const requestHandler = async (req: IncomingMessage, res: ServerResponse) => {
     try {
-      // 1. SECURITY (`BUG-059` / `#114`): Validate Host header against bound
+      // 1. SECURITY: Validate Host header against bound
       // host/port allowlist (and external HTTPS port 443 when running behind
       // a trusted TLS-terminating proxy) to prevent DNS-rebinding attacks.
       if (
@@ -697,7 +697,7 @@ export async function startHttpServer(
         return;
       }
 
-      // 2. SECURITY (`BUG-059` / `#114`): Strictly reject any non-allowlisted
+      // 2. SECURITY: Strictly reject any non-allowlisted
       // Origin header with 403 (never silently process cross-origin requests).
       const rawOrigin = req.headers.origin;
       if (rawOrigin !== undefined) {

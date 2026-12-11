@@ -262,7 +262,7 @@ describe("retry configuration", () => {
     expect(fetch).toHaveBeenCalledTimes(11);
   });
 
-  it.each([0, 2, 10])("passes %i configured retries through diagnose and execute-fix", async (maxRetries) => {
+  it.each([0, 2, 10])("passes %i configured retries through diagnose while sending execute-fix at most once", async (maxRetries) => {
     const config = testConfig({ maxRetries, retryBaseDelayMs: 1 });
     const diagnoseFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 503 }));
     const executeFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 503 }));
@@ -283,7 +283,8 @@ describe("retry configuration", () => {
       expect((await diagnose).isError).toBe(true);
       expect((await execute).isError).toBe(true);
       expect(diagnoseFetch).toHaveBeenCalledTimes(maxRetries + 1);
-      expect(executeFetch).toHaveBeenCalledTimes(maxRetries + 1);
+      // POST /api/v1/fix/execute is non-idempotent and must never be retried (justfixit-mcp#12).
+      expect(executeFetch).toHaveBeenCalledTimes(1);
     } finally {
       diagnoseLimiter.destroy();
       executeLimiter.destroy();

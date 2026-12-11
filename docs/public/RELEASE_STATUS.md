@@ -5,15 +5,15 @@ This is the public release status for **`JustFixIt-AI/justfixit-mcp`**
 Service, Privacy Policy, and Legal FAQ are published at
 [legal.justfixit.ai](https://legal.justfixit.ai).
 
-## Wave 1 Public Preview (live) & Wave 2 GA roadmap
+## Public Preview (live) & GA roadmap
 
 - **Source preview live:** `JustFixIt-AI/justfixit-mcp` is published as an
   Apache-2.0 curated snapshot with fork-safe public CI, automated secret
   scanning, private-reference checks, and CycloneDX SBOM / third-party notices.
-- **Release tags:** `v0.1.0` was the initial Wave 1 preview tag; security fixes
+- **Release tags:** `v0.1.0` was the initial public preview tag; security fixes
   (fail-closed consent gate, explicit `JUSTFIXIT_API_URL`, origin allowlist,
   and HTTP transport authentication) landed on `main` afterwards. Build from
-  `main` until the updated Wave 10 preview tag publishes.
+  `main` until the next public preview tag publishes.
 - **Safety defaults active:** startup fails closed unless `JUSTFIXIT_API_URL`
   (or explicit `JUSTFIXIT_USE_HOSTED_API=true`) is configured, non-loopback
   HTTP requires TLS, and `justfixit_execute_fix` refuses caller-asserted
@@ -45,5 +45,5 @@ Node 26.8, standalone pnpm 10.34.5; Linux x86_64 verified in CI):
 | `@justfixit/mcp-server` | Vitest suite (stdio & Streamable HTTP transports, SSRF/origin allowlist, TLS enforcement, bounded sessions, fail-closed consent gate, retry policy) | macOS arm64, Linux x86_64 CI |
 | `@justfixit/shared-types` | Strict TypeScript compilation (`tsc`) | macOS arm64, Linux x86_64 CI |
 
-npm package publication remains pending until the Wave 10 release cycle; install
+npm package publication remains pending until the next public release cycle; install
 and run from source per [SETUP.md](SETUP.md).

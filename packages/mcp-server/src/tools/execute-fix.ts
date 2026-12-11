@@ -5,21 +5,27 @@
  *
  * Security invariants (fail-closed):
  * - Caller- or LLM-supplied `user_confirmed` flags are NEVER trusted for
- *   authorization (`BUG-050` / `#90`).
+ *   authorization.
  * - Over **stdio** transport, interactive MCP elicitation (spec 2025-06-18+) is
  *   required. If elicitation is unavailable, declines/cancels, or throws,
  *   execution fails closed with zero API calls.
  * - Over **Streamable HTTP** transport, in-band MCP elicitation is DISABLED
  *   because the HTTP caller is on the remote side of the socket and could
- *   approve its own repair request (`BUG-059` / `#114`). Execution over HTTP
+ *   approve its own repair request. Execution over HTTP
  *   fails closed unless a server-verified out-of-band human approval verifier
  *   explicitly approves the request.
+ * - At-most-once dispatch (`justfixit-mcp#12`): `POST /api/v1/fix/execute` is
+ *   non-idempotent and is ALWAYS sent with `maxRetries: 0` and an
+ *   `Idempotency-Key` header. Timeouts or dropped connections after dispatch
+ *   return an explicit ambiguous-outcome (`status: "unknown"`) response rather
+ *   than retrying or falsely claiming the fix did not run.
  * - Honest trust boundary (`justfixit-mcp#11`): this MCP server ONLY forwards
  *   authenticated approval requests to `config.apiUrl`; it does NOT execute
  *   repairs locally, create snapshots, verify JFX signatures, or monitor
  *   system health.
  */
 
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ServerConfig, TransportMode } from "../config.js";
 import { authHeaders, validateApiKey, RateLimiter } from "../auth.js";
@@ -131,7 +137,7 @@ export const ExecuteFixInputSchema = z.object({
     "confirmation_token must contain only safe token characters",
   ).optional(),
   /**
-   * @deprecated Ignored for authorization (fail-closed, BUG-050 / #90).
+   * @deprecated Ignored for authorization (fail-closed).
    * Interactive human consent must be obtained via MCP elicitation or out-of-band approval.
    */
   user_confirmed: z.boolean().optional(),
@@ -202,7 +208,7 @@ export async function handleExecuteFix(
   }
 
   // ── Consent gate (transport-separated, fail-closed) ───────────
-  // SECURITY (BUG-050 / #90 & BUG-059 / #114):
+  // SECURITY:
   // - Never trust caller/LLM-asserted `user_confirmed`.
   // - Over Streamable HTTP transport, NEVER accept in-band MCP elicitation
   //   because the HTTP caller can answer its own elicitation and self-approve.
@@ -372,14 +378,48 @@ export async function handleExecuteFix(
     consentMethod = "elicitation";
   }
 
-  // ── Execute the fix ───────────────────────────────────────────
+  // ── Execute the fix (at-most-once dispatch — never retry POST /fix/execute) ──
+  // SECURITY: POST /api/v1/fix/execute is non-idempotent. Even if config.maxRetries > 0,
+  // it MUST be sent at most once per human consent with a non-reversible Idempotency-Key
+  // header (SHA-256 of confirmation_token when present, else randomUUID()) so transient
+  // 5xx/429/timeouts never trigger duplicate executions and raw tokens never leak in headers.
+
+  const idempotencyKey = parsed.data.confirmation_token
+    ? createHash("sha256").update(parsed.data.confirmation_token).digest("hex")
+    : randomUUID();
+
+  // Prepare auth headers BEFORE dispatch so pre-dispatch failures are never misclassified
+  // as post-dispatch ambiguous outcomes.
+  let baseHeaders: Record<string, string>;
+  try {
+    baseHeaders = await authHeaders(config);
+  } catch (err: unknown) {
+    captureMcpError(err, { tool: "execute_fix" });
+    const message = `Failed to prepare authentication headers before dispatch: ${err instanceof Error ? err.message : "Unknown error"}`;
+    auditLog?.record({
+      timestamp: new Date().toISOString(),
+      tool: "justfixit_execute_fix",
+      apiKeyMasked: maskApiKey(config.apiKey),
+      input: sanitizeInput(parsed.data),
+      result: "error",
+      errorMessage: message,
+      durationMs: Date.now() - startTime,
+    });
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: JSON.stringify({ error: message }) }],
+    };
+  }
 
   try {
     const response = await fetchWithRetry(
       `${config.apiUrl}/api/v1/fix/execute`,
       {
         method: "POST",
-        headers: await authHeaders(config),
+        headers: {
+          ...baseHeaders,
+          "Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({
           package_id: parsed.data.package_id,
           version: parsed.data.package_version,
@@ -390,7 +430,7 @@ export async function handleExecuteFix(
           consent_timestamp: new Date().toISOString(),
         }),
       },
-      { maxRetries: config.maxRetries, baseDelayMs: config.retryBaseDelayMs, timeoutMs: config.requestTimeoutMs },
+      { maxRetries: 0, baseDelayMs: config.retryBaseDelayMs, timeoutMs: config.requestTimeoutMs },
       fetchFn,
     );
 
@@ -407,6 +447,32 @@ export async function handleExecuteFix(
       return {
         isError: true,
         content: [{ type: "text" as const, text: JSON.stringify({ error: "Authentication failed. Check your API key." }) }],
+      };
+    }
+
+    if (response.status === 502 || response.status === 504) {
+      const message = `Execution outcome unknown (Repair API gateway returned status ${response.status} after dispatch) — check fix status before retrying.`;
+      auditLog?.record({
+        timestamp: new Date().toISOString(),
+        tool: "justfixit_execute_fix",
+        apiKeyMasked: maskApiKey(config.apiKey),
+        input: sanitizeInput(parsed.data),
+        result: "error",
+        errorMessage: message,
+        durationMs: Date.now() - startTime,
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              status: "unknown",
+              outcome_ambiguous: true,
+              error: message,
+            }),
+          },
+        ],
       };
     }
 
@@ -440,9 +506,11 @@ export async function handleExecuteFix(
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
   } catch (err: unknown) {
     captureMcpError(err, { tool: "execute_fix" });
-    const message = err instanceof DOMException && err.name === "AbortError"
-      ? "Request timed out after retries. Please check your network connection."
-      : `Network error: ${err instanceof Error ? err.message : "Unknown error"}`;
+    const errName = err instanceof Error || err instanceof DOMException ? err.name : "";
+    const isTimeout = errName === "AbortError" || errName === "TimeoutError";
+    const message = isTimeout
+      ? "Execution outcome unknown (request timed out after dispatch) — check fix status before retrying."
+      : `Execution outcome unknown (connection dropped or network error after dispatch: ${err instanceof Error ? err.message : "Unknown error"}) — check fix status before retrying.`;
 
     auditLog?.record({
       timestamp: new Date().toISOString(),
@@ -456,7 +524,16 @@ export async function handleExecuteFix(
 
     return {
       isError: true,
-      content: [{ type: "text" as const, text: JSON.stringify({ error: message }) }],
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify({
+            status: "unknown",
+            outcome_ambiguous: true,
+            error: message,
+          }),
+        },
+      ],
     };
   }
   });

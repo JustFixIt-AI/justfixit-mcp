@@ -8,16 +8,16 @@
  * Security invariants:
  * - `JUSTFIXIT_API_URL` is required explicitly; unset config refuses to default
  *   silently to the hosted JustFixIt API unless `JUSTFIXIT_USE_HOSTED_API=true`
- *   is explicitly set (`BUG-051` / `#92`).
+ * is explicitly set.
  * - Destination hostnames are validated against a strict allowlist plus optional
  *   operator-configured `JUSTFIXIT_ALLOWED_API_HOSTS`. Unspecified addresses
  *   (`0.0.0.0`, `::`), cloud metadata / link-local endpoints, wildcards, and
  *   embedded URL credentials (`user:pass@host`) are rejected fail-closed, and
- *   all off-loopback hosts require `https:` (`BUG-051` / `#93`).
+ * all off-loopback hosts require `https:`.
  * - Streamable HTTP transport requires an inbound Bearer credential
  *   (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, minimum 32 characters, no whitespace),
  *   strict `Host` header validation (`JUSTFIXIT_MCP_ALLOWED_HOSTS`), and strict
- *   `Origin` allowlisting (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`) (`BUG-059` / `#114`).
+ * `Origin` allowlisting (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`).
  */
 
 import { MAX_AUTOMATIC_RETRIES } from "./retry.js";

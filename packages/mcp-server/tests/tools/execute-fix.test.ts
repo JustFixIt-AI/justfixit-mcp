@@ -1,14 +1,16 @@
 /**
- * Tests for justfixit_execute_fix tool handler (`BUG-050` / `#90`).
+ * Tests for justfixit_execute_fix tool handler.
  *
- * Verifies fail-closed consent enforcement:
+ * Verifies fail-closed consent enforcement and at-most-once dispatch:
  * 1. MCP elicitation accepted (confirm_execution === true) -> executes
  * 2. MCP elicitation declined / cancelled / unchecked -> rejected, zero API calls
  * 3. MCP elicitation unavailable (undefined) even with user_confirmed: true -> rejected fail-closed
  * 4. MCP elicitation throws even with user_confirmed: true -> rejected fail-closed
  * 5. Input validation, auth, rate limiting, network/timeout, confirmation_token forwarding
+ * 6. Never retries POST /api/v1/fix/execute, attaches Idempotency-Key, and reports ambiguous outcomes
  */
 
+import { createHash } from "node:crypto";
 import { describe, it, expect, vi } from "vitest";
 import {
   handleExecuteFix,
@@ -413,7 +415,7 @@ describe("justfixit_execute_fix", () => {
     });
   });
 
-  // ── HTTP transport consent separation (`BUG-059` / `#114`) ────
+  // ── HTTP transport consent separation ─────────────────────────
 
   describe("Streamable HTTP transport consent separation (#114)", () => {
     it("refuses in-band MCP elicitation over HTTP transport even when elicitConsent would accept or consentOptions attempts stdio downgrade", async () => {
@@ -510,6 +512,154 @@ describe("justfixit_execute_fix", () => {
       expect(result.isError).toBeUndefined();
       expect(capturedBody?.consent_method).toBe("out_of_band");
       expect(capturedBody?.confirmation_token).toBe("oob-tok-123");
+    });
+  });
+
+  // ── At-most-once dispatch & Idempotency-Key (`justfixit-mcp#12`) ──
+
+  describe("at-most-once non-retry dispatch and Idempotency-Key (justfixit-mcp#12)", () => {
+    it("sends exactly 1 POST /api/v1/fix/execute call with Idempotency-Key on 503 even when maxRetries > 0", async () => {
+      const capturedHeaders: Array<Record<string, string>> = [];
+      const fetchSpy = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+        capturedHeaders.push((init?.headers ?? {}) as Record<string, string>);
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: "service unavailable" }),
+          text: async () => "service unavailable",
+        } as unknown as Response;
+      });
+
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ maxRetries: 3, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(capturedHeaders).toHaveLength(1);
+      expect(capturedHeaders[0]["Idempotency-Key"]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      );
+      const data = JSON.parse(result.content[0].text);
+      expect(data.error).toContain("503");
+    });
+
+    it("derives a deterministic SHA-256 hex Idempotency-Key from confirmation_token (never leaking raw token) and never retries on 429", async () => {
+      const capturedHeaders: Array<Record<string, string>> = [];
+      const fetchSpy = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+        capturedHeaders.push((init?.headers ?? {}) as Record<string, string>);
+        return {
+          ok: false,
+          status: 429,
+          json: async () => ({ error: "rate limited" }),
+          text: async () => "rate limited",
+        } as unknown as Response;
+      });
+
+      const rawToken = "confirm-tok-idempotent-1";
+      const expectedDigest = createHash("sha256").update(rawToken).digest("hex");
+
+      const first = await handleExecuteFix(
+        { ...baseInput, confirmation_token: rawToken },
+        testConfig({ maxRetries: 4, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+      const second = await handleExecuteFix(
+        { ...baseInput, confirmation_token: rawToken },
+        testConfig({ maxRetries: 4, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(first.isError).toBe(true);
+      expect(second.isError).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(capturedHeaders[0]["Idempotency-Key"]).toBe(expectedDigest);
+      expect(capturedHeaders[1]["Idempotency-Key"]).toBe(expectedDigest);
+      expect(capturedHeaders[0]["Idempotency-Key"]).toMatch(/^[0-9a-f]{64}$/);
+      expect(capturedHeaders[0]["Idempotency-Key"]).not.toContain(rawToken);
+    });
+
+    it.each([502, 504])("flags HTTP %i gateway response as ambiguous/unknown outcome with zero retries", async (status) => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>(async () => ({
+        ok: false,
+        status,
+        json: async () => ({ error: "gateway error" }),
+        text: async () => "gateway error",
+      } as unknown as Response));
+
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ maxRetries: 3, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const data = JSON.parse(result.content[0].text);
+      expect(data.status).toBe("unknown");
+      expect(data.outcome_ambiguous).toBe(true);
+      expect(data.error).toContain(String(status));
+      expect(data.error.toLowerCase()).toContain("check fix status before retrying");
+    });
+
+    it.each(["AbortError", "TimeoutError"])("sends exactly 1 call and reports ambiguous/unknown outcome on %s timeout", async (errName) => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>(async () => {
+        throw new DOMException("The operation timed out.", errName);
+      });
+
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ maxRetries: 3, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const data = JSON.parse(result.content[0].text);
+      expect(data.status).toBe("unknown");
+      expect(data.outcome_ambiguous).toBe(true);
+      expect(data.error.toLowerCase()).toContain("timed out");
+      expect(data.error.toLowerCase()).toContain("check fix status before retrying");
+    });
+
+    it("sends exactly 1 call and reports ambiguous/unknown outcome on network error after dispatch", async () => {
+      const fetchSpy = vi.fn<typeof globalThis.fetch>(async () => {
+        throw new Error("ECONNRESET");
+      });
+
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ maxRetries: 3, retryBaseDelayMs: 1 }),
+        testRateLimiter(),
+        fetchSpy,
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const data = JSON.parse(result.content[0].text);
+      expect(data.status).toBe("unknown");
+      expect(data.outcome_ambiguous).toBe(true);
+      expect(data.error).toContain("ECONNRESET");
+      expect(data.error.toLowerCase()).toContain("check fix status before retrying");
     });
   });
 });

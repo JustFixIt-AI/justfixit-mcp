@@ -15,9 +15,15 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
-import { startHttpServer, validateTlsRequirement, type HttpServerHandle } from "../src/server.js";
+import {
+  startHttpServer,
+  validateHostHeader,
+  validateTlsRequirement,
+  type HttpServerHandle,
+} from "../src/server.js";
 import { loadConfig, isLoopbackAddress } from "../src/config.js";
 import { testConfig, TEST_HTTP_AUTH_TOKEN } from "./helpers.js";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 let handle: HttpServerHandle | undefined;
@@ -144,11 +150,78 @@ describe("validateTlsRequirement", () => {
     });
     expect(() => validateTlsRequirement(config)).toThrow(/TLS key path is empty/);
   });
+
+  it("allows 0.0.0.0 without local PEM files when trustTlsTerminatingProxy=true with httpAuthToken and httpAllowedHosts", () => {
+    const config = testConfig({
+      host: "0.0.0.0",
+      transport: "http",
+      trustTlsTerminatingProxy: true,
+      httpAuthToken: TEST_HTTP_AUTH_TOKEN,
+      httpAllowedHosts: ["mcp.justfixit.ai"],
+    });
+    expect(() => validateTlsRequirement(config)).not.toThrow();
+  });
+
+  it("still fails closed when trustTlsTerminatingProxy=true without httpAllowedHosts", () => {
+    const configMissingHosts = testConfig({
+      host: "0.0.0.0",
+      transport: "http",
+      trustTlsTerminatingProxy: true,
+      httpAuthToken: TEST_HTTP_AUTH_TOKEN,
+    });
+    expect(() => validateTlsRequirement(configMissingHosts)).toThrow(
+      /JUSTFIXIT_MCP_ALLOWED_HOSTS/,
+    );
+
+    const configEmptyHosts = testConfig({
+      host: "0.0.0.0",
+      transport: "http",
+      trustTlsTerminatingProxy: true,
+      httpAuthToken: TEST_HTTP_AUTH_TOKEN,
+      httpAllowedHosts: [],
+    });
+    expect(() => validateTlsRequirement(configEmptyHosts)).toThrow(
+      /JUSTFIXIT_MCP_ALLOWED_HOSTS/,
+    );
+  });
+
+  it("still fails closed when trustTlsTerminatingProxy=true without a valid httpAuthToken", () => {
+    const configMissingToken = testConfig({
+      host: "0.0.0.0",
+      transport: "http",
+      trustTlsTerminatingProxy: true,
+      httpAllowedHosts: ["mcp.justfixit.ai"],
+    });
+    expect(() => validateTlsRequirement(configMissingToken)).toThrow(
+      /JUSTFIXIT_MCP_HTTP_AUTH_TOKEN/,
+    );
+
+    const configShortToken = testConfig({
+      host: "0.0.0.0",
+      transport: "http",
+      trustTlsTerminatingProxy: true,
+      httpAuthToken: "too-short",
+      httpAllowedHosts: ["mcp.justfixit.ai"],
+    });
+    expect(() => validateTlsRequirement(configShortToken)).toThrow(
+      /JUSTFIXIT_MCP_HTTP_AUTH_TOKEN/,
+    );
+  });
 });
 
 // ─── loadConfig TLS env vars ───────────────────────────────────
 
 describe("loadConfig TLS environment variables", () => {
+  it("defaults trustTlsTerminatingProxy to false and only enables it for exact 'true'", () => {
+    const base = {
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
+      JUSTFIXIT_API_KEY: "test",
+    };
+    expect(loadConfig(base).trustTlsTerminatingProxy).toBe(false);
+    expect(loadConfig({ ...base, JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY: "1" }).trustTlsTerminatingProxy).toBe(false);
+    expect(loadConfig({ ...base, JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY: "TRUE" }).trustTlsTerminatingProxy).toBe(false);
+    expect(loadConfig({ ...base, JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY: "true" }).trustTlsTerminatingProxy).toBe(true);
+  });
   it("returns no TLS config when env vars are unset", () => {
     const config = loadConfig({
       JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
@@ -216,6 +289,79 @@ describe("startHttpServer TLS enforcement", () => {
     const res = await fetch(`http://127.0.0.1:${addr.port}/health`);
     const body = await res.json();
     expect(body.transport).toBe("http");
+  });
+
+  it("starts on 0.0.0.0 behind a TLS-terminating proxy when httpAuthToken and httpAllowedHosts are set, and enforces Host allowlist", async () => {
+    const cfg = loadConfig({
+      JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
+      JUSTFIXIT_TRANSPORT: "http",
+      JUSTFIXIT_HOST: "0.0.0.0",
+      JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY: "true",
+      JUSTFIXIT_MCP_HTTP_AUTH_TOKEN: TEST_HTTP_AUTH_TOKEN,
+      JUSTFIXIT_MCP_ALLOWED_HOSTS: "mcp.justfixit.ai",
+    });
+    handle = await startHttpServer({ ...cfg, port: 0 });
+    const addr = handle.httpServer.address() as AddressInfo;
+    expect(addr.port).toBeGreaterThan(0);
+
+    const requestWithHost = (hostHeader: string) =>
+      new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: "127.0.0.1",
+            port: addr.port,
+            path: "/health",
+            method: "GET",
+            headers: { Host: hostHeader },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (c: Buffer) => chunks.push(c));
+            res.on("end", () =>
+              resolve({
+                statusCode: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString("utf8"),
+              }),
+            );
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+
+    // External HTTPS proxy forwards Host without explicit port (implicit 443) or :443
+    const proxyRes = await requestWithHost("mcp.justfixit.ai");
+    expect(proxyRes.statusCode).toBe(200);
+    const proxy443Res = await requestWithHost("mcp.justfixit.ai:443");
+    expect(proxy443Res.statusCode).toBe(200);
+
+    // Direct container probe on bound port succeeds
+    const probeRes = await requestWithHost(`127.0.0.1:${addr.port}`);
+    expect(probeRes.statusCode).toBe(200);
+
+    // DNS rebinding host and spoofed plain HTTP port 80 remain rejected with 403
+    const evilRes = await requestWithHost("evil.example");
+    expect(evilRes.statusCode).toBe(403);
+    const port80Res = await requestWithHost("mcp.justfixit.ai:80");
+    expect(port80Res.statusCode).toBe(403);
+
+    // Direct validateHostHeader unit check for proxy mode vs direct mode
+    const allowed = new Set(["mcp.justfixit.ai", "127.0.0.1"]);
+    expect(validateHostHeader("mcp.justfixit.ai", allowed, 8080, false, true)).toBe(true);
+    expect(validateHostHeader("mcp.justfixit.ai", allowed, 8080, false, false)).toBe(false);
+  });
+
+  it("refuses to start on 0.0.0.0 with trustTlsTerminatingProxy=true when httpAllowedHosts is unset", async () => {
+    await expect(
+      startHttpServer(
+        testConfig({
+          transport: "http",
+          host: "0.0.0.0",
+          trustTlsTerminatingProxy: true,
+          httpAuthToken: TEST_HTTP_AUTH_TOKEN,
+        }),
+      ),
+    ).rejects.toThrow(/JUSTFIXIT_MCP_ALLOWED_HOSTS/);
   });
 });
 

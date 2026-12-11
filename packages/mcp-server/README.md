@@ -96,10 +96,11 @@ Endpoints:
 | `JUSTFIXIT_MCP_ALLOWED_HOSTS` | unset | Optional comma-separated extra hostnames allowed in the HTTP `Host` header (DNS-rebinding protection). |
 | `JUSTFIXIT_MCP_ALLOWED_ORIGINS` | unset | Optional comma-separated extra browser origins (`https://...` or loopback `http://...`) allowed in the HTTP `Origin` header. Any `Origin` not in the allowlist is rejected with `403 Forbidden`. |
 | `JUSTFIXIT_TRANSPORT` | `stdio` | `stdio` or `http` (`dist/http.js` forces `http`). |
-| `JUSTFIXIT_HOST` | `127.0.0.1` | HTTP bind host. Non-loopback hosts require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`. |
-| `JUSTFIXIT_PORT` | `3001` | HTTP listen port (`1`–`65535`, decimal digits only; invalid values fail startup). |
+| `JUSTFIXIT_HOST` | `127.0.0.1` | HTTP bind host. Non-loopback hosts require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`, unless `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true` is paired with `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` and `JUSTFIXIT_MCP_ALLOWED_HOSTS`. |
+| `JUSTFIXIT_PORT` / `PORT` | `3001` | HTTP listen port (`1`–`65535`, decimal digits only; `JUSTFIXIT_PORT` takes precedence over `PORT`; invalid values fail startup). |
 | `JUSTFIXIT_ENABLE_SESSIONS` | `true` | Enable stateful `mcp-session-id` sessions (`true`/`1`/`false`/`0`). |
-| `JUSTFIXIT_TLS_CERT`, `JUSTFIXIT_TLS_KEY` | unset | Paths to PEM TLS certificate and key (required for non-loopback HTTP listeners). |
+| `JUSTFIXIT_TLS_CERT`, `JUSTFIXIT_TLS_KEY` | unset | Paths to PEM TLS certificate and key (required for non-loopback HTTP listeners unless `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true`). |
+| `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY` | `false` | Opt-in (`true`) for deployments behind a TLS-terminating reverse proxy (e.g. Cloud Run). Still fails closed unless both `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` and `JUSTFIXIT_MCP_ALLOWED_HOSTS` are configured. |
 | `JUSTFIXIT_MODE` | `local` | `local` or `cloud` (sent as `X-JustFixIt-Mode` and selects `agent_id`). |
 | `JUSTFIXIT_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
 | `JUSTFIXIT_REQUEST_TIMEOUT_MS` | `30000` | Per-attempt outbound HTTP timeout in milliseconds. |

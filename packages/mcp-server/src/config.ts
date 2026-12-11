@@ -67,6 +67,13 @@ export interface ServerConfig {
   /** TLS configuration for HTTPS. Required when binding to non-loopback interfaces. */
   tls?: TlsConfig;
   /**
+   * Opt-in flag indicating TLS is terminated by a trusted reverse proxy in front
+   * of the HTTP listener (`JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true`).
+   * Default `false`. Only permits binding non-loopback interfaces without local
+   * PEM files when both `httpAuthToken` and `httpAllowedHosts` are configured.
+   */
+  trustTlsTerminatingProxy?: boolean;
+  /**
    * Inbound Bearer token required on every `/mcp` HTTP request.
    * Must be at least 32 characters (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`).
    */
@@ -486,6 +493,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   );
   const httpAllowedHosts = parseAllowedHttpHosts(env.JUSTFIXIT_MCP_ALLOWED_HOSTS);
   const httpAllowedOrigins = parseAllowedOrigins(env.JUSTFIXIT_MCP_ALLOWED_ORIGINS);
+  const trustTlsTerminatingProxy = env.JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY === "true";
 
   return {
     apiUrl: validateApiUrl(rawApiUrl, allowedApiHosts),
@@ -500,22 +508,26 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     cacheTtlMs: parsePositiveInt(env.JUSTFIXIT_CACHE_TTL_MS, DEFAULTS.cacheTtlMs),
     queueMaxSize: parsePositiveInt(env.JUSTFIXIT_QUEUE_MAX_SIZE, DEFAULTS.queueMaxSize),
     transport,
-    port: parsePort(env.JUSTFIXIT_PORT),
+    port: parsePort(
+      env.JUSTFIXIT_PORT ?? env.PORT,
+      env.JUSTFIXIT_PORT !== undefined ? "JUSTFIXIT_PORT" : "PORT",
+    ),
     host: env.JUSTFIXIT_HOST ?? DEFAULTS.host,
     enableSessions: parseBool(env.JUSTFIXIT_ENABLE_SESSIONS, DEFAULTS.enableSessions),
     tls,
+    trustTlsTerminatingProxy,
     ...(httpAuthToken !== undefined ? { httpAuthToken } : {}),
     ...(httpAllowedHosts.length > 0 ? { httpAllowedHosts } : {}),
     ...(httpAllowedOrigins.length > 0 ? { httpAllowedOrigins } : {}),
   };
 }
 
-function parsePort(value: string | undefined): number {
+function parsePort(value: string | undefined, envName = "JUSTFIXIT_PORT"): number {
   if (value === undefined) return DEFAULTS.port;
   const normalized = value.trim();
   const port = /^\d+$/.test(normalized) ? Number(normalized) : NaN;
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
-    throw new Error("Invalid JUSTFIXIT_PORT: expected decimal digits for a port from 1 to 65535");
+    throw new Error(`Invalid ${envName}: expected decimal digits for a port from 1 to 65535`);
   }
   return port;
 }

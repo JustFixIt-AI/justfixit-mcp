@@ -404,6 +404,7 @@ export function validateHostHeader(
   allowedHosts: ReadonlySet<string>,
   expectedPort: number,
   useTls: boolean,
+  trustTlsTerminatingProxy = false,
 ): boolean {
   if (typeof hostHeader !== "string") {
     return false;
@@ -466,9 +467,16 @@ export function validateHostHeader(
     return false;
   }
 
-  const defaultPort = useTls ? 443 : 80;
+  // Behind a TLS-terminating reverse proxy (e.g. Cloud Run), external HTTPS
+  // requests arrive with Host: <domain> (implicit port 443) or <domain>:443
+  // while the container listens on expectedPort (e.g. 8080).
+  const effectiveUseTls = useTls || trustTlsTerminatingProxy;
+  const defaultPort = effectiveUseTls ? 443 : 80;
   const effectivePort = rawPort !== undefined ? Number(rawPort) : defaultPort;
-  if (!Number.isSafeInteger(effectivePort) || effectivePort !== expectedPort) {
+  const portMatches =
+    effectivePort === expectedPort ||
+    (!useTls && trustTlsTerminatingProxy && effectivePort === 443);
+  if (!Number.isSafeInteger(effectivePort) || !portMatches) {
     return false;
   }
 
@@ -493,11 +501,13 @@ export interface HttpServerHandle {
 /**
  * SECURITY: Enforce TLS when binding to non-loopback interfaces.
  *
- * Plain HTTP is only acceptable for local development (localhost/127.0.0.1/::1).
- * Any non-loopback bind address MUST have TLS configured to prevent
- * credential exposure and MITM attacks on the network.
+ * Plain HTTP is only acceptable for local development (localhost/127.0.0.1/::1),
+ * or behind a trusted TLS-terminating reverse proxy when ALL THREE hold:
+ *   1. `trustTlsTerminatingProxy === true` (`JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true`)
+ *   2. Validated inbound Bearer auth token (`httpAuthToken`) is present
+ *   3. Explicit `httpAllowedHosts` allowlist is configured (DNS-rebinding defense)
  *
- * Throws with a clear message if the configuration is insecure.
+ * Throws fail-closed with a clear message if the configuration is insecure.
  */
 export function validateTlsRequirement(config: ServerConfig): void {
   if (isLoopbackAddress(config.host)) {
@@ -505,13 +515,43 @@ export function validateTlsRequirement(config: ServerConfig): void {
   }
 
   if (!config.tls) {
+    if (config.trustTlsTerminatingProxy === true) {
+      let hasValidHttpAuthToken = false;
+      try {
+        hasValidHttpAuthToken = Boolean(parseHttpAuthToken(config.httpAuthToken, true));
+      } catch {
+        hasValidHttpAuthToken = false;
+      }
+
+      const hasExplicitAllowedHosts =
+        Array.isArray(config.httpAllowedHosts) &&
+        config.httpAllowedHosts.some((host) => normalizeBareHostname(host).length > 0);
+
+      if (hasValidHttpAuthToken && hasExplicitAllowedHosts) {
+        return;
+      }
+
+      throw new Error(
+        `[justfixit] SECURITY: Refusing to start HTTP server on non-loopback ` +
+        `address "${config.host}" with JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true ` +
+        `without both a valid JUSTFIXIT_MCP_HTTP_AUTH_TOKEN and an explicit ` +
+        `JUSTFIXIT_MCP_ALLOWED_HOSTS allowlist.\n\n` +
+        `Configure:\n` +
+        `  1. JUSTFIXIT_MCP_HTTP_AUTH_TOKEN (at least 32 characters, no whitespace)\n` +
+        `  2. JUSTFIXIT_MCP_ALLOWED_HOSTS (comma-separated allowed proxy hostnames)\n`,
+      );
+    }
+
     throw new Error(
       `[justfixit] SECURITY: Refusing to start HTTP server on non-loopback ` +
       `address "${config.host}" without TLS. Plain HTTP exposes MCP traffic ` +
       `(including API keys and tool calls) to network interception.\n\n` +
       `To fix this, either:\n` +
       `  1. Bind to localhost (set JUSTFIXIT_HOST=127.0.0.1)\n` +
-      `  2. Configure TLS (set JUSTFIXIT_TLS_CERT and JUSTFIXIT_TLS_KEY)\n`,
+      `  2. Configure TLS (set JUSTFIXIT_TLS_CERT and JUSTFIXIT_TLS_KEY)\n` +
+      `  3. Behind a TLS-terminating reverse proxy, set ` +
+      `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true with ` +
+      `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN and JUSTFIXIT_MCP_ALLOWED_HOSTS\n`,
     );
   }
 
@@ -634,14 +674,24 @@ export async function startHttpServer(
   sweepTimer?.unref?.();
 
   const useTls = !!httpConfig.tls;
+  const trustTlsTerminatingProxy = !useTls && httpConfig.trustTlsTerminatingProxy === true;
   const protocol = useTls ? "https" : "http";
   let boundPort = httpConfig.port;
 
   const requestHandler = async (req: IncomingMessage, res: ServerResponse) => {
     try {
       // 1. SECURITY (`BUG-059` / `#114`): Validate Host header against bound
-      // host/port allowlist to prevent DNS-rebinding attacks.
-      if (!validateHostHeader(req.headers.host, allowedHosts, boundPort, useTls)) {
+      // host/port allowlist (and external HTTPS port 443 when running behind
+      // a trusted TLS-terminating proxy) to prevent DNS-rebinding attacks.
+      if (
+        !validateHostHeader(
+          req.headers.host,
+          allowedHosts,
+          boundPort,
+          useTls,
+          trustTlsTerminatingProxy,
+        )
+      ) {
         res.writeHead(403, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Forbidden: invalid Host header" }));
         return;

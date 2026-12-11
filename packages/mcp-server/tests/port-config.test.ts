@@ -37,4 +37,26 @@ describe("MCP environment listener port", () => {
     expect(config.transport).toBe("stdio");
     expect(config.tls).toBeUndefined();
   });
+
+  it("uses PORT when JUSTFIXIT_PORT is unset", () => {
+    expect(loadConfig({ ...LOCAL_API_ENV, PORT: "8080" }).port).toBe(8080);
+  });
+
+  it("prefers JUSTFIXIT_PORT over PORT when both are set", () => {
+    expect(
+      loadConfig({ ...LOCAL_API_ENV, PORT: "8080", JUSTFIXIT_PORT: "3002" }).port,
+    ).toBe(3002);
+  });
+
+  it("fails closed when PORT is invalid and JUSTFIXIT_PORT is unset", () => {
+    expect(() => loadConfig({ ...LOCAL_API_ENV, PORT: "not-a-port" })).toThrow(
+      /Invalid PORT.*1.*65535/,
+    );
+  });
+
+  it("fails closed when JUSTFIXIT_PORT is empty rather than silently falling back to PORT", () => {
+    expect(() =>
+      loadConfig({ ...LOCAL_API_ENV, PORT: "8080", JUSTFIXIT_PORT: "" }),
+    ).toThrow(/Invalid JUSTFIXIT_PORT.*1.*65535/);
+  });
 });

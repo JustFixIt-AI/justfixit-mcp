@@ -9,11 +9,15 @@
  *   JUSTFIXIT_MCP_HTTP_AUTH_TOKEN — required inbound Bearer token (min 32 chars)
  *   JUSTFIXIT_MCP_ALLOWED_HOSTS   — optional extra allowed Host header hostnames
  *   JUSTFIXIT_MCP_ALLOWED_ORIGINS — optional extra allowed browser Origin values
- *   JUSTFIXIT_PORT                — port to listen on (default: 3001)
- *   JUSTFIXIT_HOST                — host to bind to (default: 127.0.0.1)
- *   JUSTFIXIT_ENABLE_SESSIONS     — enable stateful sessions (default: true)
- *   JUSTFIXIT_TLS_CERT            — path to TLS certificate (PEM), required for non-localhost
- *   JUSTFIXIT_TLS_KEY             — path to TLS private key (PEM), required for non-localhost
+ *   JUSTFIXIT_PORT                        — port to listen on (falls back to PORT, default: 3001)
+ *   PORT                                  — fallback HTTP port (e.g. Cloud Run PORT=8080)
+ *   JUSTFIXIT_HOST                        — host to bind to (default: 127.0.0.1)
+ *   JUSTFIXIT_ENABLE_SESSIONS             — enable stateful sessions (default: true)
+ *   JUSTFIXIT_TLS_CERT                    — path to TLS certificate (PEM), required for non-localhost
+ *   JUSTFIXIT_TLS_KEY                     — path to TLS private key (PEM), required for non-localhost
+ *   JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY — set to "true" behind a TLS-terminating reverse proxy
+ *                                           (requires JUSTFIXIT_MCP_HTTP_AUTH_TOKEN and
+ *                                           JUSTFIXIT_MCP_ALLOWED_HOSTS)
  *
  * SECURITY:
  * - Inbound Bearer authentication (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, >= 32 chars)
@@ -22,7 +26,9 @@
  *   and unauthorized cross-origin requests.
  * - In-band MCP elicitation is disabled on HTTP transport so an HTTP caller
  *   cannot self-approve `justfixit_execute_fix`.
- * - Non-loopback bind addresses require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`.
+ * - Non-loopback bind addresses require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`,
+ *   or `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true` paired with both
+ *   `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` and `JUSTFIXIT_MCP_ALLOWED_HOSTS`.
  *
  * Endpoints:
  *   POST /mcp     — MCP Streamable HTTP (JSON-RPC over HTTP + SSE, Bearer auth required)

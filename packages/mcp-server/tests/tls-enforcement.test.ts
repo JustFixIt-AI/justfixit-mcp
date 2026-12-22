@@ -12,9 +12,9 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { createSign, generateKeyPairSync } from "node:crypto";
 import {
   startHttpServer,
   validateHostHeader,
@@ -367,31 +367,76 @@ describe("startHttpServer TLS enforcement", () => {
 
 // ─── HTTPS server with real TLS cert/key ───────────────────────
 
+function derLength(len: number): Buffer {
+  if (len < 0x80) return Buffer.from([len]);
+  const bytes: number[] = [];
+  let v = len;
+  while (v > 0) {
+    bytes.unshift(v & 0xff);
+    v >>= 8;
+  }
+  return Buffer.from([0x80 | bytes.length, ...bytes]);
+}
+
+function derTlv(tag: number, value: Buffer): Buffer {
+  return Buffer.concat([Buffer.from([tag]), derLength(value.length), value]);
+}
+
+function encodeAsn1Time(date: Date): Buffer {
+  const yyyy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const hh = String(date.getUTCHours()).padStart(2, "0");
+  const mi = String(date.getUTCMinutes()).padStart(2, "0");
+  const ss = String(date.getUTCSeconds()).padStart(2, "0");
+  if (yyyy >= 2050) {
+    return derTlv(0x18, Buffer.from(`${yyyy}${mm}${dd}${hh}${mi}${ss}Z`, "ascii"));
+  }
+  return derTlv(0x17, Buffer.from(`${String(yyyy % 100).padStart(2, "0")}${mm}${dd}${hh}${mi}${ss}Z`, "ascii"));
+}
+
+function createSelfSignedLocalhostPem(): { certPem: string; keyPem: string } {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const spkiDer = publicKey.export({ type: "spki", format: "der" });
+  const sha256WithRsaAlg = Buffer.from("300d06092a864886f70d01010b0500", "hex");
+  const cnAttr = derTlv(
+    0x30,
+    Buffer.concat([
+      Buffer.from("0603550403", "hex"),
+      derTlv(0x0c, Buffer.from("localhost", "utf8")),
+    ]),
+  );
+  const name = derTlv(0x30, derTlv(0x31, cnAttr));
+  const nowMs = Date.now();
+  const notBefore = encodeAsn1Time(new Date(nowMs - 60_000));
+  const notAfter = encodeAsn1Time(new Date(nowMs + 2 * 86_400_000));
+  const validity = derTlv(0x30, Buffer.concat([notBefore, notAfter]));
+  const serial = derTlv(0x02, Buffer.from([0x01]));
+  const tbsCert = derTlv(
+    0x30,
+    Buffer.concat([serial, sha256WithRsaAlg, name, validity, name, spkiDer]),
+  );
+  const sig = createSign("RSA-SHA256").update(tbsCert).sign(privateKey);
+  const certDer = derTlv(
+    0x30,
+    Buffer.concat([tbsCert, sha256WithRsaAlg, derTlv(0x03, Buffer.concat([Buffer.from([0x00]), sig]))]),
+  );
+  const b64 = certDer.toString("base64").replace(/(.{64})/g, "$1\n").trimEnd();
+  return {
+    certPem: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`,
+    keyPem: String(privateKey.export({ type: "pkcs8", format: "pem" })),
+  };
+}
+
 describe("startHttpServer with TLS", () => {
   let tmpDir: string;
 
   function generateSelfSignedCert(dir: string): { certPath: string; keyPath: string } {
     const certPath = join(dir, "cert.pem");
     const keyPath = join(dir, "key.pem");
-    execFileSync(
-      "openssl",
-      [
-        "req",
-        "-x509",
-        "-newkey",
-        "rsa:2048",
-        "-keyout",
-        keyPath,
-        "-out",
-        certPath,
-        "-days",
-        "1",
-        "-nodes",
-        "-subj",
-        "/CN=localhost",
-      ],
-      { stdio: "ignore" },
-    );
+    const { certPem, keyPem } = createSelfSignedLocalhostPem();
+    writeFileSync(certPath, certPem, "utf8");
+    writeFileSync(keyPath, keyPem, "utf8");
     return { certPath, keyPath };
   }
 

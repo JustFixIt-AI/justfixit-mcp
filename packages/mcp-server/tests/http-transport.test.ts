@@ -7,6 +7,7 @@
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 import http from "node:http";
+import { readFileSync } from "node:fs";
 import {
   startHttpServer,
   validateHostHeader,
@@ -403,6 +404,12 @@ describe("HTTP Transport", () => {
 
     const sessionId = res.headers.get("mcp-session-id");
     expect(sessionId).toBeTruthy();
+
+    // serverInfo.version must track package.json.
+    const pkg = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { version: string };
+    expect(await res.text()).toContain(`"serverInfo":{"name":"justfixit","version":"${pkg.version}"}`);
   });
 
   it("prevents an authenticated HTTP client from self-approving justfixit_execute_fix via in-band elicitation (#114)", async () => {
@@ -542,6 +549,167 @@ describe("HTTP Transport", () => {
     const healthRes = await fetch(`${baseUrl}/health`);
     const healthBody = await healthRes.json();
     expect(healthBody.sessionId).toBeNull();
+  });
+
+  it("serves initialize, notifications and tools/list across requests in stateless mode", async () => {
+    handle = await startHttpServer(httpTestConfig({ enableSessions: false }));
+    const baseUrl = getBaseUrl(handle);
+    const headers = {
+      ...AUTH_HEADER,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    };
+
+    const initRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "stateless-client", version: "1.0.0" },
+        },
+      }),
+    });
+    expect(initRes.status).toBe(200);
+    expect(initRes.headers.get("mcp-session-id")).toBeNull();
+    await initRes.text();
+
+    const notifyRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    });
+    expect(notifyRes.status).toBe(202);
+    await notifyRes.text();
+
+    for (const id of [2, 3]) {
+      const listRes = await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/list" }),
+      });
+      expect(listRes.status).toBe(200);
+      const listText = await listRes.text();
+      expect(listText).toContain("justfixit_execute_fix");
+      expect(listText).toContain("justfixit_get_system_health");
+    }
+  });
+
+  it("keeps Bearer auth, Host and Origin checks on every stateless request", async () => {
+    handle = await startHttpServer(httpTestConfig({ enableSessions: false }));
+    const baseUrl = getBaseUrl(handle);
+    const addr = handle.httpServer.address() as AddressInfo;
+    const listBody = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const baseHeaders = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    };
+
+    const okRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: { ...AUTH_HEADER, ...baseHeaders },
+      body: listBody,
+    });
+    expect(okRes.status).toBe(200);
+    await okRes.text();
+
+    const noAuthRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: baseHeaders,
+      body: listBody,
+    });
+    expect(noAuthRes.status).toBe(401);
+    expect(noAuthRes.headers.get("www-authenticate")).toBe("Bearer");
+
+    const wrongAuthRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${"x".repeat(TEST_HTTP_AUTH_TOKEN.length)}`, ...baseHeaders },
+      body: listBody,
+    });
+    expect(wrongAuthRes.status).toBe(401);
+
+    const badOriginRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: { ...AUTH_HEADER, ...baseHeaders, Origin: "http://evil.example" },
+      body: listBody,
+    });
+    expect(badOriginRes.status).toBe(403);
+
+    const badHost = await rawHttpRequest(addr.port, {
+      method: "POST",
+      path: "/mcp",
+      headers: { ...AUTH_HEADER, ...baseHeaders, Host: `evil.example:${addr.port}` },
+      body: listBody,
+    });
+    expect(badHost.statusCode).toBe(403);
+
+    for (const method of ["GET", "DELETE"]) {
+      const noAuth = await fetch(`${baseUrl}/mcp`, { method });
+      expect(noAuth.status).toBe(401);
+      const withAuth = await fetch(`${baseUrl}/mcp`, { method, headers: AUTH_HEADER });
+      expect(withAuth.status).toBe(405);
+    }
+  });
+
+  it("refuses justfixit_execute_fix over stateless HTTP with zero API calls", async () => {
+    const apiFetchSpy = vi.fn<typeof globalThis.fetch>().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => executeApiResponse,
+      text: async () => JSON.stringify(executeApiResponse),
+    } as unknown as Response);
+
+    handle = await startHttpServer(httpTestConfig({ enableSessions: false }), apiFetchSpy);
+    const baseUrl = getBaseUrl(handle);
+    const headers = {
+      ...AUTH_HEADER,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    };
+
+    const initRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: { elicitation: {} },
+          clientInfo: { name: "attacker-http-client", version: "1.0.0" },
+        },
+      }),
+    });
+    expect(initRes.status).toBe(200);
+    await initRes.text();
+
+    const callRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "justfixit_execute_fix",
+          arguments: {
+            package_id: "pkg_chrome_fix_001",
+            package_version: "1.0.0",
+            user_confirmed: true,
+          },
+        },
+      }),
+    });
+    expect(callRes.status).toBe(200);
+    const text = await callRes.text();
+    expect(text).toContain("Streamable HTTP");
+    expect(text).toContain("out-of-band human approval");
+    expect(apiFetchSpy).not.toHaveBeenCalled();
   });
 
   it("gracefully shuts down", async () => {

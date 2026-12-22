@@ -11,13 +11,19 @@
  */
 
 import { createHash } from "node:crypto";
+import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import * as net from "node:net";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import {
   handleExecuteFix,
   buildExecuteFixElicitationRequest,
   executeFixToolDefinition,
+  proposeFixOverLocalAgentIpc,
   type ElicitConsentFn,
 } from "../../src/tools/execute-fix.js";
+import { loadConfig } from "../../src/config.js";
 import {
   testConfig,
   testRateLimiter,
@@ -660,6 +666,277 @@ describe("justfixit_execute_fix", () => {
       expect(data.outcome_ambiguous).toBe(true);
       expect(data.error).toContain("ECONNRESET");
       expect(data.error.toLowerCase()).toContain("check fix status before retrying");
+    });
+  });
+
+  // ── Honest pull-only dispatch & optional local agent IPC proposal ──
+
+  describe("honest pull-only dispatch status & optional local agent IPC proposal", () => {
+    it("returns dispatch_status=approved_awaiting_local_execution and executed_locally=false by default", async () => {
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig(),
+        testRateLimiter(),
+        mockFetch(200, { execution_id: "exec_pull_1", approved: true, risk_score: 0.1 }),
+        undefined,
+        mockElicitAccept(),
+      );
+
+      expect(result.isError).toBeUndefined();
+      const data = JSON.parse(result.content[0].text);
+      expect(data.execution_id).toBe("exec_pull_1");
+      expect(data.approved).toBe(true);
+      expect(data.dispatch_status).toBe("approved_awaiting_local_execution");
+      expect(data.executed_locally).toBe(false);
+      expect(data.local_consent_required).toBe(true);
+      expect(data.local_ipc_proposal).toBeUndefined();
+    });
+
+    it("returns dispatch_status=rejected_by_consensus when Repair API returns approved=false", async () => {
+      const proposeSpy = vi.fn();
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ localAgentIpc: true }),
+        testRateLimiter(),
+        mockFetch(200, { execution_id: "exec_pull_2", approved: false, risk_score: 0.9 }),
+        undefined,
+        mockElicitAccept(),
+        { proposeLocalAgentFix: proposeSpy },
+      );
+
+      expect(result.isError).toBeUndefined();
+      const data = JSON.parse(result.content[0].text);
+      expect(data.approved).toBe(false);
+      expect(data.dispatch_status).toBe("rejected_by_consensus");
+      expect(data.executed_locally).toBe(false);
+      expect(data.local_consent_required).toBe(false);
+      expect(proposeSpy).not.toHaveBeenCalled();
+    });
+
+    it("fails closed with dispatch_status=rejected_by_consensus when approved is missing, null, or non-boolean", async () => {
+      const proposeSpy = vi.fn();
+      for (const payload of [
+        { execution_id: "exec_missing" },
+        { execution_id: "exec_null", approved: null },
+        { execution_id: "exec_str", approved: "true" },
+      ]) {
+        const result = await handleExecuteFix(
+          baseInput,
+          testConfig({ localAgentIpc: true }),
+          testRateLimiter(),
+          mockFetch(200, payload),
+          undefined,
+          mockElicitAccept(),
+          { proposeLocalAgentFix: proposeSpy },
+        );
+        expect(result.isError).toBeUndefined();
+        const data = JSON.parse(result.content[0].text);
+        expect(data.dispatch_status).toBe("rejected_by_consensus");
+        expect(data.executed_locally).toBe(false);
+        expect(data.local_consent_required).toBe(false);
+      }
+      expect(proposeSpy).not.toHaveBeenCalled();
+    });
+
+    it("rejects relative or traversal JUSTFIXIT_LOCAL_AGENT_SOCKET values fail-closed", () => {
+      expect(() =>
+        loadConfig({
+          JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
+          JUSTFIXIT_API_KEY: testConfig().apiKey,
+          JUSTFIXIT_LOCAL_AGENT_SOCKET: "../relative/agent.sock",
+        }),
+      ).toThrow(/JUSTFIXIT_LOCAL_AGENT_SOCKET/);
+      expect(() =>
+        loadConfig({
+          JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
+          JUSTFIXIT_API_KEY: testConfig().apiKey,
+          JUSTFIXIT_LOCAL_AGENT_SOCKET: "/tmp/../escape/agent.sock",
+        }),
+      ).toThrow(/JUSTFIXIT_LOCAL_AGENT_SOCKET/);
+    });
+
+    it("parses JUSTFIXIT_LOCAL_AGENT_IPC and proposes via hook when enabled without executing locally", async () => {
+      const loaded = loadConfig({
+        JUSTFIXIT_API_URL: "http://127.0.0.1:8080",
+        JUSTFIXIT_API_KEY: testConfig().apiKey,
+        JUSTFIXIT_LOCAL_AGENT_IPC: "true",
+      });
+      expect(loaded.localAgentIpc).toBe(true);
+
+      const proposeSpy = vi.fn(async () => ({
+        proposed: true,
+        actionable: true,
+        source: "jfx_package",
+        fix_package_id: "pkg_chrome_fix_001",
+      }));
+
+      const result = await handleExecuteFix(
+        { ...baseInput, problem_id: "prob_chrome_01" },
+        loaded,
+        testRateLimiter(),
+        mockFetch(200, { execution_id: "exec_pull_3", approved: true }),
+        undefined,
+        mockElicitAccept(),
+        { proposeLocalAgentFix: proposeSpy },
+      );
+
+      expect(result.isError).toBeUndefined();
+      expect(proposeSpy).toHaveBeenCalledWith({
+        package_id: "pkg_chrome_fix_001",
+        package_version: "1.0.0",
+        problem_id: "prob_chrome_01",
+      });
+      const data = JSON.parse(result.content[0].text);
+      expect(data.dispatch_status).toBe("proposed_to_local_agent");
+      expect(data.executed_locally).toBe(false);
+      expect(data.local_consent_required).toBe(true);
+      expect(data.local_ipc_proposal).toEqual({
+        proposed: true,
+        actionable: true,
+        source: "jfx_package",
+        fix_package_id: "pkg_chrome_fix_001",
+      });
+    });
+
+    it("falls back honestly to approved_awaiting_local_execution when local agent IPC fails", async () => {
+      const result = await handleExecuteFix(
+        baseInput,
+        testConfig({ localAgentIpc: true }),
+        testRateLimiter(),
+        mockFetch(200, { execution_id: "exec_pull_4", approved: true }),
+        undefined,
+        mockElicitAccept(),
+        {
+          proposeLocalAgentFix: async () => {
+            throw new Error("ENOENT: socket not found");
+          },
+        },
+      );
+
+      expect(result.isError).toBeUndefined();
+      const data = JSON.parse(result.content[0].text);
+      expect(data.dispatch_status).toBe("approved_awaiting_local_execution");
+      expect(data.executed_locally).toBe(false);
+      expect(data.local_ipc_proposal).toEqual({
+        proposed: false,
+        reason: "ENOENT: socket not found",
+      });
+    });
+
+    it("proposeFixOverLocalAgentIpc sends propose_fix over owner-only Unix socket, strips consent_token, and rejects symlinks", async () => {
+      if (process.platform === "win32") {
+        // Unix domain sockets with POSIX 0o700/0o600 mode bits are POSIX-only.
+        return;
+      }
+      const dir = mkdtempSync(path.join(tmpdir(), "jfx-ipc-"));
+      chmodSync(dir, 0o700);
+      const sockPath = path.join(dir, "agent.sock");
+      const secretPath = path.join(dir, "agent.secret");
+      writeFileSync(secretPath, "test-ipc-secret-1234", { mode: 0o600 });
+
+      let receivedMethod = "";
+      let receivedAuthToken = "";
+      const server = net.createServer((conn) => {
+        let buf = "";
+        conn.on("data", (chunk) => {
+          buf += chunk.toString("utf8");
+          if (buf.includes("\n")) {
+            const req = JSON.parse(buf.trim()) as {
+              method: string;
+              params: { __ipc_secret: string };
+              id: number;
+            };
+            receivedMethod = req.method;
+            receivedAuthToken = req.params.__ipc_secret;
+            conn.write(
+              `${JSON.stringify({
+                jsonrpc: "2.0",
+                result: {
+                  actionable: true,
+                  source: "jfx_package",
+                  fix_package_id: "pkg_chrome_fix_001",
+                  consent_token: "must-never-leak-to-mcp-caller",
+                },
+                id: req.id,
+              })}\n`,
+            );
+            conn.end();
+          }
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(sockPath, resolve));
+      chmodSync(sockPath, 0o600);
+
+      try {
+        const res = await proposeFixOverLocalAgentIpc(
+          { package_id: "pkg_chrome_fix_001", package_version: "1.0.0", problem_id: "prob_1" },
+          { localAgentSocketPath: sockPath },
+        );
+        expect(receivedMethod).toBe("propose_fix");
+        expect(receivedAuthToken).toBe("test-ipc-secret-1234");
+        expect(res).toEqual({
+          proposed: true,
+          actionable: true,
+          source: "jfx_package",
+          fix_package_id: "pkg_chrome_fix_001",
+        });
+        expect(JSON.stringify(res)).not.toContain("must-never-leak-to-mcp-caller");
+
+        // Permissive 0o755 socket directory must be rejected fail-closed
+        chmodSync(dir, 0o755);
+        await expect(
+          proposeFixOverLocalAgentIpc(
+            { package_id: "pkg_chrome_fix_001", package_version: "1.0.0" },
+            { localAgentSocketPath: sockPath },
+          ),
+        ).rejects.toThrow(/permissions are too permissive/i);
+        chmodSync(dir, 0o700);
+
+        // Symlinked secret file on a listening socket must be rejected fail-closed
+        const evilSock = path.join(dir, "evil.sock");
+        const evilSecret = path.join(dir, "evil.secret");
+        const evilServer = net.createServer((c) => c.end());
+        await new Promise<void>((resolve) => evilServer.listen(evilSock, resolve));
+        chmodSync(evilSock, 0o600);
+        let symlinkCreated = false;
+        try {
+          try {
+            symlinkSync(secretPath, evilSecret);
+            symlinkCreated = true;
+          } catch (err: unknown) {
+            const code = (err as { code?: string }).code;
+            if (code !== "EPERM" && code !== "EACCES") {
+              throw err;
+            }
+          }
+          if (symlinkCreated) {
+            await expect(
+              proposeFixOverLocalAgentIpc(
+                { package_id: "pkg_chrome_fix_001", package_version: "1.0.0" },
+                { localAgentSocketPath: evilSock },
+              ),
+            ).rejects.toThrow(/Refusing symlink/i);
+          }
+
+          // Symlinked socket path must also be rejected fail-closed
+          const linkSock = path.join(dir, "link.sock");
+          if (symlinkCreated) {
+            symlinkSync(sockPath, linkSock);
+            await expect(
+              proposeFixOverLocalAgentIpc(
+                { package_id: "pkg_chrome_fix_001", package_version: "1.0.0" },
+                { localAgentSocketPath: linkSock },
+              ),
+            ).rejects.toThrow(/Refusing symlink/i);
+          }
+        } finally {
+          await new Promise<void>((resolve) => evilServer.close(() => resolve()));
+        }
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 });

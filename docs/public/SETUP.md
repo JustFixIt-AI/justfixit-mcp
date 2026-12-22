@@ -63,11 +63,12 @@ API credentials.
 `justfixit-mcp` fails closed at startup unless you explicitly point it at an API
 endpoint (`JUSTFIXIT_API_URL`) or explicitly opt in to the hosted API
 (`JUSTFIXIT_USE_HOSTED_API=true`). To connect to a local `justfixit-cloud-ce`
-instance over stdio:
+instance over stdio (`CLOUD_CE_API_KEY` is the key that instance was started
+with, generated as `jfx_$(openssl rand -hex 24)`; the `jfx_` prefix is required):
 
 ```sh
 JUSTFIXIT_API_URL="http://127.0.0.1:8080" \
-JUSTFIXIT_API_KEY="jfx_local_ce_key" \
+JUSTFIXIT_API_KEY="$CLOUD_CE_API_KEY" \
 node packages/mcp-server/dist/index.js
 ```
 

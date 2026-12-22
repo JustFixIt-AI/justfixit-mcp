@@ -2,7 +2,7 @@
 
 This document explains how `justfixit-mcp` is built, how a request flows
 through it, and where it sits in the wider JustFixIt system. Every statement
-is taken from the code in this repository at export commit `9287c6a146e6`;
+is taken from the code in this repository at export commit `4f81d496e42f`;
 places the code cannot confirm are marked **TODO**.
 
 ## 1. Where this server sits

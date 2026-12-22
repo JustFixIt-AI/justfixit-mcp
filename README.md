@@ -6,7 +6,7 @@ JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
 > **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `9287c6a146e6`. Repository
+> JustFixIt source, exported from source commit `4f81d496e42f`. Repository
 > history is not published. There is no npm release and no public installer
 > yet, and the hosted JustFixIt API that this server talks to is **not open to
 > community users** yet (no public API-key sign-up). See
@@ -183,7 +183,7 @@ No accounts, keys or paid services are needed to build or test.
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| Node.js | 22–26 (24 LTS recommended; root `package.json` requires ≥ 20) | same | same |
+| Node.js | 22–26 (24 LTS recommended; root `package.json` requires ≥ 22) | same | same |
 | pnpm | 10.34.5+ (standalone `pnpm`; Node 25+ no longer bundles Corepack) | same | same |
 | Git | any recent | any recent | Git for Windows |
 | Native toolchain | none (pure TypeScript) | none | none |
@@ -280,8 +280,10 @@ flag; it is test data.
 ### stdio (for Claude Desktop, Claude Code, Cursor, and IDE MCP clients)
 
 Start a local [`justfixit-cloud-ce`](https://github.com/JustFixIt-AI/justfixit-cloud-ce)
-server on `http://localhost:8080` first (using a `jfx_`-prefixed key such as
-`CLOUD_CE_API_KEY=jfx_local_ce_key`), or point at your own Repair API.
+server on `http://localhost:8080` first, with a key generated as
+`export CLOUD_CE_API_KEY="jfx_$(openssl rand -hex 24)"`, or point at your own
+Repair API. Use that same value as `JUSTFIXIT_API_KEY` below; a key without the
+`jfx_` prefix is refused by this server.
 
 **Claude Desktop** (`claude_desktop_config.json`) / **Cursor** (`.cursor/mcp.json`):
 
@@ -293,7 +295,7 @@ server on `http://localhost:8080` first (using a `jfx_`-prefixed key such as
       "args": ["/absolute/path/to/justfixit-mcp/packages/mcp-server/dist/server.js"],
       "env": {
         "JUSTFIXIT_API_URL": "http://localhost:8080",
-        "JUSTFIXIT_API_KEY": "jfx_local_ce_key"
+        "JUSTFIXIT_API_KEY": "jfx_replace_with_your_cloud_ce_api_key"
       }
     }
   }
@@ -305,7 +307,7 @@ server on `http://localhost:8080` first (using a `jfx_`-prefixed key such as
 ```bash
 claude mcp add justfixit \
   -e JUSTFIXIT_API_URL=http://localhost:8080 \
-  -e JUSTFIXIT_API_KEY=jfx_local_ce_key \
+  -e JUSTFIXIT_API_KEY="$CLOUD_CE_API_KEY" \
   -- node /absolute/path/to/justfixit-mcp/packages/mcp-server/dist/server.js
 ```
 
@@ -317,12 +319,31 @@ so they never corrupt the protocol stream on stdout.
 Streamable HTTP requires an inbound Bearer credential (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, minimum 32 characters):
 
 ```sh
+# 1. Generate the inbound token once and keep it in this shell.
+export JUSTFIXIT_MCP_HTTP_AUTH_TOKEN="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')"
+
+# 2. Start the server in the background and wait for the
+#    "[justfixit] MCP server started (transport=http, ... port=3001 ...)" line.
 JUSTFIXIT_API_URL=http://127.0.0.1:8080 \
-JUSTFIXIT_API_KEY=jfx_your_key_here \
-JUSTFIXIT_MCP_HTTP_AUTH_TOKEN="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')" \
-node packages/mcp-server/dist/http.js
-# listens on http://127.0.0.1:3001
+JUSTFIXIT_API_KEY="$CLOUD_CE_API_KEY" \
+node packages/mcp-server/dist/http.js &
+
+# 3. Call it with the same token (without the header the answer is 401).
+curl -sS http://127.0.0.1:3001/mcp \
+  -H "Authorization: Bearer $JUSTFIXIT_MCP_HTTP_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+
+# 4. Stop the server when done.
+kill %1
 ```
+
+The server never prints the token. Generating it inline on the `node` command line
+leaves no copy for the client, so every request gets `401`. To configure an MCP
+client in another terminal, print the value once with
+`echo "$JUSTFIXIT_MCP_HTTP_AUTH_TOKEN"` and set it as that client's
+`Authorization: Bearer <token>` header. Do not commit it.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -339,7 +360,7 @@ Rules enforced in `server.ts`:
 - **Strict Origin validation:** Whenever an `Origin` header is present, it must match the built-in origin allowlist (`https://app.justfixit.ai`, `https://dashboard.justfixit.ai`, `https://staging.justfixit.ai`, and `localhost`/`127.0.0.1` on ports 3000, 3001, and 5173) or `JUSTFIXIT_MCP_ALLOWED_ORIGINS`. Any other `Origin` receives `403 Forbidden` with no `Access-Control-Allow-Origin` header.
 - **Consent separation:** In-band MCP elicitation is disabled on Streamable HTTP transport so an HTTP caller cannot approve its own `justfixit_execute_fix` call. Execution over HTTP fails closed unless an embedding server configures an explicit server-side `verifyOutOfBandApproval` verifier.
 - **Non-loopback TLS:** Binding to anything other than `localhost`, `127.0.0.1` or `::1` without `JUSTFIXIT_TLS_CERT` **and** `JUSTFIXIT_TLS_KEY` makes the server refuse to start.
-- **Sessions:** Stateful `mcp-session-id` sessions are on by default; set `JUSTFIXIT_ENABLE_SESSIONS=false` for stateless mode.
+- **Sessions:** Stateful `mcp-session-id` sessions are on by default; set `JUSTFIXIT_ENABLE_SESSIONS=false` for stateless mode. In stateless mode every `POST /mcp` is handled on its own (no `mcp-session-id` is issued) and `GET`/`DELETE /mcp` return `405`; Bearer auth, `Host`/`Origin` checks and the HTTP consent refusal apply to every request.
 
 ## Configuration (environment variables)
 
@@ -373,7 +394,7 @@ All configuration is read in `src/config.ts` (`loadConfig`) and
 | `SENTRY_RELEASE`, `NODE_ENV` | — | Sentry release and environment labels. |
 | `GCP_PROJECT_ID` | unset | Turns on OpenTelemetry export to Google Cloud Trace/Monitoring for that project. Without it OTel is off. |
 | `JUSTFIXIT_OTEL_ENABLED` | `true` | Set `false` to keep OTel off. |
-| `OTEL_SERVICE_NAME`, `OTEL_SERVICE_VERSION` | `mcp-server`, `0.1.0` | OTel resource labels. |
+| `OTEL_SERVICE_NAME`, `OTEL_SERVICE_VERSION` | `mcp-server`, `0.2.0-preview` | OTel resource labels. |
 
 No official DSN, project or key is built in. Never commit real values.
 

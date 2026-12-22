@@ -69,11 +69,31 @@ Example MCP client configuration (Claude Desktop / Cursor):
 Streamable HTTP requires an inbound Bearer credential (`JUSTFIXIT_MCP_HTTP_AUTH_TOKEN`, at least 32 characters) and listens on `127.0.0.1:3001` by default:
 
 ```bash
+# 1. Generate the inbound token once and keep it in this shell.
+export JUSTFIXIT_MCP_HTTP_AUTH_TOKEN="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')"
+
+# 2. Start the server in the background and wait for the
+#    "[justfixit] MCP server started (transport=http, ... port=3001 ...)" line.
 JUSTFIXIT_API_URL=http://127.0.0.1:8080 \
-JUSTFIXIT_API_KEY=jfx_your_local_key \
-JUSTFIXIT_MCP_HTTP_AUTH_TOKEN="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')" \
-node packages/mcp-server/dist/http.js
+JUSTFIXIT_API_KEY="$CLOUD_CE_API_KEY" \
+node packages/mcp-server/dist/http.js &
+
+# 3. Call it with the same token (without the header the answer is 401).
+curl -sS http://127.0.0.1:3001/mcp \
+  -H "Authorization: Bearer $JUSTFIXIT_MCP_HTTP_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+
+# 4. Stop the server when done.
+kill %1
 ```
+
+The server never prints the token. Generating it inline on the `node` command line
+leaves no copy for the client, so every request gets `401`. To configure an MCP
+client in another terminal, print the value once with
+`echo "$JUSTFIXIT_MCP_HTTP_AUTH_TOKEN"` and set it as that client's
+`Authorization: Bearer <token>` header. Do not commit it.
 
 Endpoints:
 - `POST /mcp` — MCP JSON-RPC requests (`Authorization: Bearer <token>` required)
@@ -98,7 +118,7 @@ Endpoints:
 | `JUSTFIXIT_TRANSPORT` | `stdio` | `stdio` or `http` (`dist/http.js` forces `http`). |
 | `JUSTFIXIT_HOST` | `127.0.0.1` | HTTP bind host. Non-loopback hosts require `JUSTFIXIT_TLS_CERT` and `JUSTFIXIT_TLS_KEY`, unless `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true` is paired with `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` and `JUSTFIXIT_MCP_ALLOWED_HOSTS`. |
 | `JUSTFIXIT_PORT` / `PORT` | `3001` | HTTP listen port (`1`–`65535`, decimal digits only; `JUSTFIXIT_PORT` takes precedence over `PORT`; invalid values fail startup). |
-| `JUSTFIXIT_ENABLE_SESSIONS` | `true` | Enable stateful `mcp-session-id` sessions (`true`/`1`/`false`/`0`). |
+| `JUSTFIXIT_ENABLE_SESSIONS` | `true` | Enable stateful `mcp-session-id` sessions (`true`/`1`/`false`/`0`). With `false`, every `POST /mcp` is handled on its own and `GET`/`DELETE /mcp` return `405`; auth and `Host`/`Origin` checks still apply. |
 | `JUSTFIXIT_TLS_CERT`, `JUSTFIXIT_TLS_KEY` | unset | Paths to PEM TLS certificate and key (required for non-loopback HTTP listeners unless `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY=true`). |
 | `JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY` | `false` | Opt-in (`true`) for deployments behind a TLS-terminating reverse proxy (e.g. Cloud Run). Still fails closed unless both `JUSTFIXIT_MCP_HTTP_AUTH_TOKEN` and `JUSTFIXIT_MCP_ALLOWED_HOSTS` are configured. |
 | `JUSTFIXIT_MODE` | `local` | `local` or `cloud` (sent as `X-JustFixIt-Mode` and selects `agent_id`). |
@@ -128,7 +148,7 @@ Endpoints:
 
 ### Outcome Reporting (`justfixit_report_outcome`)
 
-`execution_id` is required (missing IDs are rejected with a validation error instead of inventing `exec_<fix_id>`). Optional `problem_id` and `execution_time_seconds` are forwarded only when explicitly supplied by the caller.
+`execution_id` is required (missing IDs are rejected with a validation error instead of inventing `exec_<fix_id>`). Optional `problem_id` and `execution_time_seconds` are forwarded only when explicitly supplied by the caller; both the Repair API and Cloud CE accept outcomes with those optional fields omitted without fabricating problem IDs or zero durations.
 
 ---
 

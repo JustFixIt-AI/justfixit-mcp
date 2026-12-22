@@ -62,7 +62,7 @@ export function createServer(
 
   const server = new McpServer({
     name: "justfixit",
-    version: "0.1.0",
+    version: "0.2.0-preview",
   });
 
   // ── Tool 1: justfixit_diagnose ──────────────────────────────────
@@ -174,6 +174,10 @@ export function createServer(
         .string()
         .optional()
         .describe("Single-use server-issued confirmation token returned by justfixit_get_fix."),
+      problem_id: z
+        .string()
+        .optional()
+        .describe("Optional diagnosed problem ID associated with this fix package."),
     },
     async (params) => {
       if (config.transport === "http") {
@@ -627,14 +631,10 @@ export async function startHttpServer(
     options,
   );
 
-  // Primary transport for stateless mode (enableSessions=false) and backward-compatible handle.
+  // Kept for the backward-compatible handle only; requests never go through it.
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });
-
-  if (!httpConfig.enableSessions) {
-    await mcpServer.connect(transport);
-  }
 
   // Per-session transports when enableSessions=true so concurrent and sequential
   // MCP clients each get an isolated StreamableHTTPServerTransport session.
@@ -782,7 +782,22 @@ export async function startHttpServer(
           }
 
           if (!httpConfig.enableSessions) {
-            await transport.handleRequest(req, res, parsedBody);
+            // The SDK refuses to reuse a stateless transport, so each request
+            // gets its own server + transport pair sharing the server-wide rateLimiter.
+            const requestServer = createServer(httpConfig, fetchFn, rateLimiter, options).server;
+            const requestTransport = new StreamableHTTPServerTransport({
+              sessionIdGenerator: undefined,
+            });
+            res.once("close", () => {
+              requestTransport.close().catch(() => {
+                /* already closed */
+              });
+              requestServer.close().catch(() => {
+                /* already closed */
+              });
+            });
+            await requestServer.connect(requestTransport);
+            await requestTransport.handleRequest(req, res, parsedBody);
             return;
           }
 
@@ -880,7 +895,15 @@ export async function startHttpServer(
 
         // GET and DELETE
         if (!httpConfig.enableSessions) {
-          await transport.handleRequest(req, res);
+          // Stateless mode has no session to stream from or to end.
+          res.writeHead(405, { "Content-Type": "application/json", Allow: "POST" });
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              error: { code: -32000, message: "Method not allowed in stateless mode" },
+              id: null,
+            }),
+          );
           return;
         }
 

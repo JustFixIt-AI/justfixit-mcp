@@ -26,6 +26,17 @@
  */
 
 import { createHash, randomUUID } from "node:crypto";
+import {
+  closeSync,
+  constants as fsConstants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+} from "node:fs";
+import * as net from "node:net";
+import { homedir } from "node:os";
+import * as path from "node:path";
 import { z } from "zod";
 import type { ServerConfig, TransportMode } from "../config.js";
 import { authHeaders, validateApiKey, RateLimiter } from "../auth.js";
@@ -68,12 +79,30 @@ export type OutOfBandApprovalVerifier = (params: {
   confirmation_token?: string;
 }) => Promise<OutOfBandApprovalResult> | OutOfBandApprovalResult;
 
+/** Result of proposing a cloud-approved fix to the local `justfixit-agent` over peer-credential IPC. */
+export interface LocalAgentIpcProposalResult {
+  proposed: boolean;
+  actionable?: boolean;
+  source?: string;
+  fix_package_id?: string | null;
+  reason?: string;
+}
+
+/** Optional local-agent IPC proposal hook (requires explicit on-device consent before execution). */
+export type ProposeLocalAgentFixFn = (params: {
+  package_id: string;
+  package_version: string;
+  problem_id?: string;
+}) => Promise<LocalAgentIpcProposalResult>;
+
 /** Transport and out-of-band approval options for {@link handleExecuteFix}. */
 export interface ExecuteFixConsentOptions {
   /** Active transport context (defaults to `config.transport`). */
   transport?: TransportMode;
   /** Server-verified out-of-band human approval verifier for HTTP transport. */
   verifyOutOfBandApproval?: OutOfBandApprovalVerifier;
+  /** Optional local-agent IPC proposal override for tests (used when `config.localAgentIpc` is true). */
+  proposeLocalAgentFix?: ProposeLocalAgentFixFn;
 }
 
 /**
@@ -136,6 +165,14 @@ export const ExecuteFixInputSchema = z.object({
     /^[a-zA-Z0-9._-]+$/,
     "confirmation_token must contain only safe token characters",
   ).optional(),
+  /** Optional diagnosed problem ID (forwarded only to local agent proposal when IPC is enabled). */
+  problem_id: z.string().min(1).max(200).regex(
+    /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/,
+    "problem_id must start with an alphanumeric character and contain only alphanumeric characters, dots, hyphens, and underscores",
+  ).refine(
+    (value) => !value.includes(".."),
+    "problem_id must not contain '..'",
+  ).optional(),
   /**
    * @deprecated Ignored for authorization (fail-closed).
    * Interactive human consent must be obtained via MCP elicitation or out-of-band approval.
@@ -160,10 +197,218 @@ export const executeFixToolDefinition = {
         type: "string" as const,
         description: "Single-use confirmation token returned by justfixit_get_fix for this package.",
       },
+      problem_id: {
+        type: "string" as const,
+        description: "Optional diagnosed problem ID associated with this fix package.",
+      },
     },
     required: ["package_id", "package_version"],
   },
 };
+
+const MAX_IPC_SECRET_BYTES = 4096;
+const MAX_IPC_RESPONSE_BYTES = 64 * 1024;
+const LOCAL_AGENT_IPC_TIMEOUT_MS = 5_000;
+
+const WINDOWS_NAMED_PIPE_RE = /^\\\\\.\\pipe\\[A-Za-z0-9._-]+$/;
+
+function resolveIpcSecretPath(socketPath: string): string {
+  if (WINDOWS_NAMED_PIPE_RE.test(socketPath)) {
+    return path.join(homedir(), ".justfixit", "agent.secret");
+  }
+  const parsed = path.parse(socketPath);
+  return path.join(parsed.dir, `${parsed.name}.secret`);
+}
+
+function assertOwnerOnlyNoSymlink(targetPath: string, expectedType: "dir" | "socket" | "file"): void {
+  const st = lstatSync(targetPath);
+  if (st.isSymbolicLink()) {
+    throw new Error(`Refusing symlink at local agent IPC path: ${expectedType}`);
+  }
+  if (expectedType === "dir" && !st.isDirectory()) {
+    throw new Error("Local agent IPC directory is not a directory");
+  }
+  if (expectedType === "socket" && !st.isSocket()) {
+    throw new Error("Local agent IPC endpoint is not a Unix domain socket");
+  }
+  if (expectedType === "file" && !st.isFile()) {
+    throw new Error("Local agent IPC secret is not a regular file");
+  }
+  if (typeof process.getuid === "function") {
+    const uid = process.getuid();
+    if (st.uid !== uid) {
+      throw new Error("Local agent IPC path is not owned by the current user");
+    }
+    if ((st.mode & 0o077) !== 0) {
+      throw new Error("Local agent IPC path permissions are too permissive");
+    }
+  }
+}
+
+function readBoundedOwnerOnlySecret(secretPath: string): Buffer {
+  const preSt = lstatSync(secretPath);
+  if (preSt.isSymbolicLink()) {
+    throw new Error("Refusing symlink at local agent IPC path: file");
+  }
+  if (!preSt.isFile()) {
+    throw new Error("Local agent IPC secret is not a regular file");
+  }
+  const flags =
+    fsConstants.O_RDONLY | (typeof fsConstants.O_NOFOLLOW === "number" ? fsConstants.O_NOFOLLOW : 0);
+  const fd = openSync(secretPath, flags);
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) {
+      throw new Error("Local agent IPC secret is not a regular file");
+    }
+    if (typeof process.getuid === "function") {
+      const uid = process.getuid();
+      if (st.uid !== uid) {
+        throw new Error("Local agent IPC path is not owned by the current user");
+      }
+      if ((st.mode & 0o077) !== 0) {
+        throw new Error("Local agent IPC path permissions are too permissive");
+      }
+    }
+    if (st.size === 0 || st.size > MAX_IPC_SECRET_BYTES) {
+      throw new Error("Local agent IPC secret is empty or exceeds maximum length");
+    }
+    const buf = Buffer.alloc(MAX_IPC_SECRET_BYTES + 1);
+    let total = 0;
+    while (total < buf.length) {
+      const n = readSync(fd, buf, total, buf.length - total, null);
+      if (n === 0) break;
+      total += n;
+      if (total > MAX_IPC_SECRET_BYTES) {
+        throw new Error("Local agent IPC secret is empty or exceeds maximum length");
+      }
+    }
+    if (total === 0) {
+      throw new Error("Local agent IPC secret is empty or exceeds maximum length");
+    }
+    return buf.subarray(0, total);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Propose a cloud-approved fix to the local `justfixit-agent` over its
+ * owner-only, peer-credential Unix socket (`propose_fix` ONLY — never
+ * executing directly and never leaking the local `consent_token`).
+ */
+export async function proposeFixOverLocalAgentIpc(
+  params: { package_id: string; package_version: string; problem_id?: string },
+  config: Pick<ServerConfig, "localAgentSocketPath">,
+): Promise<LocalAgentIpcProposalResult> {
+  const socketPath =
+    config.localAgentSocketPath ?? path.join(homedir(), ".justfixit", "agent.sock");
+  const isNamedPipe = WINDOWS_NAMED_PIPE_RE.test(socketPath);
+  const secretPath = resolveIpcSecretPath(socketPath);
+
+  assertOwnerOnlyNoSymlink(path.dirname(secretPath), "dir");
+  if (!isNamedPipe) {
+    assertOwnerOnlyNoSymlink(socketPath, "socket");
+  }
+
+  const rawSecret = readBoundedOwnerOnlySecret(secretPath);
+  const authToken = rawSecret.toString("utf8").trim();
+  if (!authToken) {
+    throw new Error("Local agent IPC secret is blank");
+  }
+
+  const issueId = params.problem_id ?? params.package_id;
+  const payload = `${JSON.stringify({
+    jsonrpc: "2.0",
+    method: "propose_fix",
+    params: {
+      __ipc_secret: authToken,
+      problem_id: issueId,
+      title: `Approved fix proposal for ${params.package_id} v${params.package_version}`,
+      description: "Repair API approved fix proposal awaiting explicit local user consent",
+      category: "other",
+      fix_package_id: params.package_id,
+    },
+    id: 1,
+  })}\n`;
+
+  return await new Promise<LocalAgentIpcProposalResult>((resolve, reject) => {
+    let settled = false;
+    let buffer = "";
+    const socket = net.createConnection({ path: socketPath });
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        socket.destroy();
+        reject(new Error("Local agent IPC proposal timed out"));
+      }
+    }, LOCAL_AGENT_IPC_TIMEOUT_MS);
+
+    const finish = (fn: () => void) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        socket.destroy();
+        fn();
+      }
+    };
+
+    socket.on("connect", () => {
+      socket.write(payload);
+    });
+
+    socket.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8");
+      if (Buffer.byteLength(buffer, "utf8") > MAX_IPC_RESPONSE_BYTES) {
+        finish(() => reject(new Error("Local agent IPC response exceeded maximum size")));
+        return;
+      }
+      const nl = buffer.indexOf("\n");
+      if (nl === -1) return;
+      const line = buffer.slice(0, nl).trim();
+      try {
+        const parsed = JSON.parse(line) as {
+          result?: Record<string, unknown>;
+          error?: { message?: string };
+        };
+        if (parsed.error) {
+          finish(() =>
+            resolve({
+              proposed: false,
+              reason: parsed.error?.message || "Local agent rejected fix proposal",
+            }),
+          );
+          return;
+        }
+        const res = parsed.result ?? {};
+        // SECURITY: never forward `consent_token` over MCP responses.
+        finish(() =>
+          resolve({
+            proposed: true,
+            actionable: typeof res.actionable === "boolean" ? res.actionable : undefined,
+            source: typeof res.source === "string" ? res.source : undefined,
+            fix_package_id:
+              typeof res.fix_package_id === "string" || res.fix_package_id === null
+                ? res.fix_package_id
+                : undefined,
+          }),
+        );
+      } catch {
+        finish(() => reject(new Error("Malformed JSON-RPC response from local agent IPC")));
+      }
+    });
+
+    socket.on("error", (err) => {
+      finish(() => reject(err));
+    });
+
+    socket.on("end", () => {
+      if (!settled) {
+        finish(() => reject(new Error("Local agent IPC closed connection before responding")));
+      }
+    });
+  });
+}
 
 // ─── Handler ────────────────────────────────────────────────────
 
@@ -492,7 +737,49 @@ export async function handleExecuteFix(
       };
     }
 
-    const data = await response.json();
+    const rawData: unknown = await response.json();
+    const apiRecord =
+      rawData !== null && typeof rawData === "object" && !Array.isArray(rawData)
+        ? (rawData as Record<string, unknown>)
+        : { upstream: rawData };
+    const isDenied = apiRecord.approved !== true;
+
+    let dispatchStatus: string;
+    let localIpcProposal: LocalAgentIpcProposalResult | undefined;
+
+    if (isDenied) {
+      dispatchStatus = "rejected_by_consensus";
+    } else if (config.localAgentIpc) {
+      const proposeFn =
+        consentOptions?.proposeLocalAgentFix ??
+        ((p) => proposeFixOverLocalAgentIpc(p, config));
+      try {
+        localIpcProposal = await proposeFn({
+          package_id: parsed.data.package_id,
+          package_version: parsed.data.package_version,
+          problem_id: parsed.data.problem_id,
+        });
+        dispatchStatus = localIpcProposal.proposed
+          ? "proposed_to_local_agent"
+          : "approved_awaiting_local_execution";
+      } catch (ipcErr: unknown) {
+        localIpcProposal = {
+          proposed: false,
+          reason: ipcErr instanceof Error ? ipcErr.message : "Local agent IPC proposal failed",
+        };
+        dispatchStatus = "approved_awaiting_local_execution";
+      }
+    } else {
+      dispatchStatus = "approved_awaiting_local_execution";
+    }
+
+    const payload: Record<string, unknown> = {
+      ...apiRecord,
+      dispatch_status: dispatchStatus,
+      executed_locally: false,
+      local_consent_required: !isDenied,
+      ...(localIpcProposal ? { local_ipc_proposal: localIpcProposal } : {}),
+    };
 
     auditLog?.record({
       timestamp: new Date().toISOString(),
@@ -503,7 +790,7 @@ export async function handleExecuteFix(
       durationMs: Date.now() - startTime,
     });
 
-    return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
   } catch (err: unknown) {
     captureMcpError(err, { tool: "execute_fix" });
     const errName = err instanceof Error || err instanceof DOMException ? err.name : "";

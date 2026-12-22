@@ -20,6 +20,7 @@
  * `Origin` allowlisting (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`).
  */
 
+import * as path from "node:path";
 import { MAX_AUTOMATIC_RETRIES } from "./retry.js";
 
 export type DeploymentMode = "local" | "cloud";
@@ -88,6 +89,17 @@ export interface ServerConfig {
    * (`JUSTFIXIT_MCP_ALLOWED_ORIGINS`).
    */
   httpAllowedOrigins?: string[];
+  /**
+   * Opt-in flag enabling optional peer-credential local agent IPC proposal
+   * (`JUSTFIXIT_LOCAL_AGENT_IPC=true|1`). Even when enabled, the MCP server
+   * only sends `propose_fix` and never executes fixes without on-device human consent.
+   */
+  localAgentIpc?: boolean;
+  /**
+   * Optional explicit Unix domain socket path for `justfixit-agent` IPC
+   * (`JUSTFIXIT_LOCAL_AGENT_SOCKET`, defaults to `~/.justfixit/agent.sock`).
+   */
+  localAgentSocketPath?: string;
 }
 
 /** Explicit opt-in hosted API origin used only when `JUSTFIXIT_USE_HOSTED_API=true`. */
@@ -460,6 +472,35 @@ export function isLoopbackAddress(host: string): boolean {
   return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "::1";
 }
 
+const WINDOWS_NAMED_PIPE_RE = /^\\\\\.\\pipe\\[A-Za-z0-9._-]+$/;
+
+/**
+ * Validate `JUSTFIXIT_LOCAL_AGENT_SOCKET`: rejects control characters, `..`
+ * traversal segments, and non-absolute/malformed paths (allowing either an
+ * absolute filesystem socket path or a Windows named pipe `\\.\pipe\<name>`).
+ */
+export function parseLocalAgentSocketPath(raw?: string): string | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  if ([...trimmed].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) {
+    throw new Error("Invalid JUSTFIXIT_LOCAL_AGENT_SOCKET: control characters are not allowed");
+  }
+  if (trimmed.split(/[\\/]+/).includes("..")) {
+    throw new Error("Invalid JUSTFIXIT_LOCAL_AGENT_SOCKET: path traversal segments ('..') are not allowed");
+  }
+  if (!WINDOWS_NAMED_PIPE_RE.test(trimmed) && !path.isAbsolute(trimmed)) {
+    throw new Error(
+      "Invalid JUSTFIXIT_LOCAL_AGENT_SOCKET: must be an absolute path or Windows named pipe (\\\\.\\pipe\\<name>)",
+    );
+  }
+  return trimmed;
+}
+
 /**
  * Load configuration from environment variables with fail-closed API origin
  * resolution.
@@ -494,6 +535,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const httpAllowedHosts = parseAllowedHttpHosts(env.JUSTFIXIT_MCP_ALLOWED_HOSTS);
   const httpAllowedOrigins = parseAllowedOrigins(env.JUSTFIXIT_MCP_ALLOWED_ORIGINS);
   const trustTlsTerminatingProxy = env.JUSTFIXIT_TRUST_TLS_TERMINATING_PROXY === "true";
+  const localAgentIpc = parseBool(env.JUSTFIXIT_LOCAL_AGENT_IPC, false);
+  const localAgentSocketPath = parseLocalAgentSocketPath(env.JUSTFIXIT_LOCAL_AGENT_SOCKET);
 
   return {
     apiUrl: validateApiUrl(rawApiUrl, allowedApiHosts),
@@ -519,6 +562,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ...(httpAuthToken !== undefined ? { httpAuthToken } : {}),
     ...(httpAllowedHosts.length > 0 ? { httpAllowedHosts } : {}),
     ...(httpAllowedOrigins.length > 0 ? { httpAllowedOrigins } : {}),
+    ...(localAgentIpc ? { localAgentIpc } : {}),
+    ...(localAgentSocketPath ? { localAgentSocketPath } : {}),
   };
 }
 

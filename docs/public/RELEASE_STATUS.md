@@ -7,9 +7,13 @@ Service, Privacy Policy, and Legal FAQ are published at
 
 ## Public Preview (live) & GA roadmap
 
-- **Source preview live:** `JustFixIt-AI/justfixit-mcp` is published as an
-  Apache-2.0 curated snapshot with fork-safe public CI, automated secret
-  scanning, private-reference checks, and CycloneDX SBOM / third-party notices.
+- **Canonical public-first repository:** `JustFixIt-AI/justfixit-mcp` is the
+  canonical Apache-2.0 open-source repository for `@justfixit/mcp-server` and
+  `@justfixit/shared-types`, with public pull-request development, DCO
+  sign-off, fork-safe public CI, automated secret scanning, attested tagged
+  releases, and CycloneDX SBOM / third-party notices. See
+  [GOVERNANCE.md](../../GOVERNANCE.md), [MAINTAINERS.md](../../MAINTAINERS.md),
+  and [legal.justfixit.ai](https://legal.justfixit.ai).
 - **Release tags:** `v0.2.0-preview` is the current preview tag. Check out that
   tag or build from `main`.
 - **Security note — do not use `v0.1.0`.** The `v0.1.0` tags still exist and

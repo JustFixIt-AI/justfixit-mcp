@@ -39,8 +39,8 @@ model artifacts, and live Windows 11 Chaos VM / Apply-Undo hardware QA.
 
 ## Open-source capabilities
 
-Current curated snapshots ship these Apache-2.0 capabilities across the four
-public repositories:
+Current public Apache-2.0 repositories ship these capabilities across the four
+open-source projects:
 
 - **Hybrid Post-Quantum & Ed25519 Verification:** Hybrid v2 (`ML-DSA-87 + ECDSA P-384`)
   signatures and `>= 384-bit` (`SHA-384`) integrity verification alongside

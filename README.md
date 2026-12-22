@@ -5,12 +5,16 @@ lets an AI assistant (Claude Desktop, an IDE agent, or your own MCP client) ask
 JustFixIt to diagnose a computer problem, find a fix package, run it with the
 user's consent, and report the result.
 
-> **Status: source preview.** This repository is a curated snapshot of the
-> JustFixIt source, exported from source commit `4f81d496e42f`. Repository
-> history is not published. There is no npm release and no public installer
-> yet, and the hosted JustFixIt API that this server talks to is **not open to
-> community users** yet (no public API-key sign-up). See
-> [docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md).
+> **Status: canonical open-source repository (public preview).**
+> `JustFixIt-AI/justfixit-mcp` is the **canonical public-first open-source
+> repository** for `@justfixit/mcp-server` and `@justfixit/shared-types`.
+> Development happens directly here via pull requests, DCO sign-off, and
+> public CI (see [GOVERNANCE.md](GOVERNANCE.md) and
+> [MAINTAINERS.md](MAINTAINERS.md)). There is no npm release and no public
+> installer yet, and the hosted JustFixIt API that this server talks to is
+> **not open to community users** yet (no public API-key sign-up). See
+> [docs/public/RELEASE_STATUS.md](docs/public/RELEASE_STATUS.md) and
+> [legal.justfixit.ai](https://legal.justfixit.ai).
 
 This README is written for someone who has never seen the project. If you only
 want the short version: install Node 22–26 (24 LTS recommended) and standalone
@@ -202,11 +206,12 @@ repository needs only Node.js and pnpm, not Rust, CMake or protoc.
 justfixit-mcp/
 ├── README.md                 this file
 ├── CONTRIBUTING.md           how to propose changes
+├── GOVERNANCE.md             project governance, PR review, DCO, and release rules
+├── MAINTAINERS.md            active maintainers and security/legal contacts
 ├── LICENSE, NOTICE           Apache License 2.0 and attribution notice
 ├── TRADEMARKS.md             what you may and may not do with the name/logo
 ├── THIRD_PARTY_NOTICES.md    licenses of every resolved npm dependency
 ├── sbom.cdx.json             CycloneDX 1.5 software bill of materials
-├── EXPORT_MANIFEST.json      source commit, checks run, SHA-256 of every file
 ├── package.json              workspace root: build/test scripts, engines, pnpm pin
 ├── pnpm-workspace.yaml       workspace members + security overrides
 ├── pnpm-lock.yaml            pinned dependency graph (do not hand-edit)
@@ -546,11 +551,13 @@ Details: the `justfixit-jfx` and `justfixit-agent` READMEs and
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) (short version) and
-[docs/public/CONTRIBUTING.md](docs/public/CONTRIBUTING.md) (full rules). In
+Read [CONTRIBUTING.md](CONTRIBUTING.md) (short version),
+[docs/public/CONTRIBUTING.md](docs/public/CONTRIBUTING.md) (full rules),
+[GOVERNANCE.md](GOVERNANCE.md), and [MAINTAINERS.md](MAINTAINERS.md). In
 brief: open an issue first, keep each pull request to one change, add tests
 that need no network or paid account, update the package `CHANGELOG.md`, and
-never commit a key.
+never commit a key. Legal terms are published at
+[legal.justfixit.ai](https://legal.justfixit.ai).
 
 ## Security reporting
 

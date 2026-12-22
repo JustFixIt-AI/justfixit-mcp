@@ -1,0 +1,107 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish or update a GitHub Release for the current ref'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install standalone pnpm
+        run: npm install -g pnpm@10.34.5
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm --filter @justfixit/shared-types --filter @justfixit/mcp-server build
+
+      - name: Run tests
+        run: pnpm --filter @justfixit/mcp-server test
+
+      - name: Package release archive and SHA256SUMS
+        id: package
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          SAFE_VERSION="$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
+          STAGE_DIR="release-stage/justfixit-mcp-${SAFE_VERSION}"
+          OUT_DIR="release-artifacts"
+          ARCHIVE="${OUT_DIR}/justfixit-mcp-${SAFE_VERSION}.tar.gz"
+          rm -rf release-stage "$OUT_DIR"
+          mkdir -p "$STAGE_DIR/packages/mcp-server" "$STAGE_DIR/packages/shared-types" "$OUT_DIR"
+
+          cp package.json pnpm-workspace.yaml pnpm-lock.yaml LICENSE NOTICE README.md THIRD_PARTY_NOTICES.md sbom.cdx.json "$STAGE_DIR/"
+          cp -r packages/mcp-server/dist packages/mcp-server/package.json "$STAGE_DIR/packages/mcp-server/"
+          cp -r packages/shared-types/dist packages/shared-types/package.json "$STAGE_DIR/packages/shared-types/"
+
+          tar -C release-stage -czf "$ARCHIVE" "justfixit-mcp-${SAFE_VERSION}"
+          (cd "$OUT_DIR" && sha256sum "justfixit-mcp-${SAFE_VERSION}.tar.gz" > SHA256SUMS.txt)
+          ls -la "$OUT_DIR"
+          cat "$OUT_DIR/SHA256SUMS.txt"
+          echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
+          echo "checksums=${OUT_DIR}/SHA256SUMS.txt" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.checksums }}
+
+      - name: Publish or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          ARCHIVE_PATH: ${{ steps.package.outputs.archive }}
+          CHECKSUMS_PATH: ${{ steps.package.outputs.checksums }}
+        run: |
+          set -euo pipefail
+          PRERELEASE_FLAG=""
+          if [[ "$TAG_NAME" == *"-beta"* || "$TAG_NAME" == *"-rc"* || "$TAG_NAME" == *"-alpha"* || "$TAG_NAME" == *"-preview"* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ARCHIVE_PATH" "$CHECKSUMS_PATH" --clobber
+            if [[ -n "$PRERELEASE_FLAG" ]]; then
+              gh release edit "$TAG_NAME" --prerelease
+            fi
+          else
+            gh release create "$TAG_NAME" "$ARCHIVE_PATH" "$CHECKSUMS_PATH" \
+              --title "justfixit-mcp ${TAG_NAME}" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi

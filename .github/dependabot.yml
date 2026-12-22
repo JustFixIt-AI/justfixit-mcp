@@ -1,8 +1,7 @@
 version: 2
-# This public repository is a curated snapshot mirror exported from the upstream
-# monorepo. GitHub Actions workflows live here and receive weekly grouped PRs;
-# npm lockfiles and security updates are managed upstream to avoid mirror drift
-# while GitHub Dependency Graph + Dependabot Security Alerts remain enabled.
+# This is the canonical public-first repository for @justfixit/mcp-server and
+# @justfixit/shared-types. GitHub Actions workflows receive weekly grouped PRs;
+# GitHub Dependency Graph and Dependabot Security Alerts remain enabled.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"

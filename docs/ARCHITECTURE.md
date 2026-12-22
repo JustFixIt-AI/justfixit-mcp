@@ -215,10 +215,13 @@ The full variable list is in the [README](../README.md#configuration-environment
   with a `justfixit-mcp` bin, not published to npm yet.
 - Pull requests are checked by GitHub Actions CI on GitHub-hosted runners with
   no secrets; see [docs/public/RELEASE_STATUS.md](public/RELEASE_STATUS.md).
-- Source snapshots are produced from the maintainers' private monorepo by an
-  allowlist export with a private-reference check and a secret scan
-  (`EXPORT_MANIFEST.json` records the source commit and the checks).
-  History is not published.
+- `JustFixIt-AI/justfixit-mcp` is the canonical public-first open-source
+  repository; changes land directly via public pull requests, DCO sign-off,
+  maintainer review, and green CI (see
+  [GOVERNANCE.md](../GOVERNANCE.md) and
+  [MAINTAINERS.md](../MAINTAINERS.md)).
+- Tagged releases (`v*`) are built, checksummed, and attested on GitHub-hosted
+  runners by `.github/workflows/release.yml`.
 
 ## 8. Extension points
 

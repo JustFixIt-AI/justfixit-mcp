@@ -52,6 +52,9 @@ pnpm build
 pnpm test
 ```
 
+Standalone ESLint is not configured in this repository; `pnpm build` runs
+strict TypeScript typechecking (`tsc`).
+
 Security-sensitive areas need extra care and tests: the API host allowlist
 (`config.ts`), HTTP authentication, Host/Origin validation, TLS enforcement and
 CORS (`server.ts`, `http.ts`), the fail-closed consent gate

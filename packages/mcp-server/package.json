@@ -23,8 +23,7 @@
     "start:http": "node dist/http.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "clean": "rm -rf dist",
-    "lint": "eslint src/ tests/ --max-warnings 0"
+    "clean": "rm -rf dist"
   },
   "dependencies": {
     "@google-cloud/opentelemetry-cloud-monitoring-exporter": "^0.22.0",

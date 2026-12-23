@@ -106,5 +106,7 @@ jobs:
           if [ -n "$DIST_TAG" ]; then
             ARGS+=(--tag "$DIST_TAG")
           fi
-          echo "▸ Publishing pkg/$TARBALL (${ARGS[*]})"
-          npm publish "pkg/$TARBALL" "${ARGS[@]}"
+          PKG_PATH="./pkg/$TARBALL"
+          test -f "$PKG_PATH"
+          echo "▸ Publishing $PKG_PATH (${ARGS[*]})"
+          npm publish "$PKG_PATH" --ignore-scripts "${ARGS[@]}"

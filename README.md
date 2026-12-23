@@ -154,7 +154,8 @@ Known gaps (each is a TODO for maintainers, not a promise):
 
 - **TODO:** `src/cache.ts` (LRU cache), `src/queue.ts` (offline queue), and `src/audit.ts` (audit log) are exported library pieces, but `server.ts` does not create or pass them to the tool handlers. So the running server does not cache diagnose/search results, does not queue outcome reports while offline, and does not keep an audit log.
 - **TODO:** remote MCP-to-agent execution dispatch is not implemented. `justfixit_execute_fix` forwards an authenticated approval request (`POST /api/v1/fix/execute`) to the configured Repair API; signature verification, snapshots, rollback, and health monitoring belong to the downstream Repair API and/or separately invoked local agent (`justfixit-agent`).
-- **Publish status:** `packages/mcp-server/package.json` is `"private": false` (version `0.2.0-preview`) and declares the `justfixit-mcp` bin (`dist/index.js`), **but no npm release has been published yet**. Build and run from source.
+- **Publish status:** `packages/mcp-server/package.json` is `"private": false` (version `0.2.0-preview`) with `publishConfig.access: "public"`, the `justfixit-mcp` bin (`dist/index.js`), and an automated [npm publish workflow](.github/workflows/npm-publish.yml) (`--provenance`). Until the first npm publish runs, build and run from source.
+- **Contribute a fix in 30 seconds:** Convert PowerShell or Bash scripts right in your browser at **[justfixit.ai/convert](https://justfixit.ai/convert)** or pick a [Good First Fix issue](https://github.com/JustFixIt-AI/justfixit-jfx/issues?q=is%3Aopen+label%3Afix-request) in `justfixit-jfx`.
 - **TODO:** there is no public API-key issuance for the hosted API yet.
 
 ## Quick start

@@ -1,8 +1,29 @@
 {
   "name": "@justfixit/mcp-server",
   "version": "0.2.0-preview",
+  "description": "Model Context Protocol (MCP) server for safe, snapshot-backed AI computer repair with justfixit.AI",
   "license": "Apache-2.0",
   "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://justfixit.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JustFixIt-AI/justfixit-mcp.git",
+    "directory": "packages/mcp-server"
+  },
+  "bugs": {
+    "url": "https://github.com/JustFixIt-AI/justfixit-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "justfixit",
+    "ai-agents",
+    "claude",
+    "computer-repair"
+  ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -38,7 +59,7 @@
     "@opentelemetry/sdk-node": "^0.302.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@sentry/node": "^10.45.0",
-    "zod": "^4.6.6"
+    "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.15",

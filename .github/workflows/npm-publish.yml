@@ -13,20 +13,33 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  publish:
-    if: github.event.repository.private == false
+  build:
+    if: >-
+      github.event.repository.private == false &&
+      ((github.event_name == 'release' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      dist_tag: ${{ steps.pack.outputs.dist_tag }}
+      tarball: ${{ steps.pack.outputs.tarball }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require commit to be on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install standalone pnpm
         run: npm install -g pnpm@10.34.5
@@ -39,22 +52,59 @@ jobs:
           pnpm build
           pnpm test
 
+      - name: Pack @justfixit/mcp-server
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pack"
+          pnpm --filter @justfixit/mcp-server pack --pack-destination "$RUNNER_TEMP/pack"
+          TARBALL="$(ls "$RUNNER_TEMP/pack")"
+          TAG="$(node -p 'const v = require("./packages/mcp-server/package.json").version; const m = /^[^-]+-([a-zA-Z][a-zA-Z0-9-]*)/.exec(v); m ? m[1] : ""')"
+          echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/pack/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: pkg
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
       - name: Publish @justfixit/mcp-server
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          TARBALL: ${{ needs.build.outputs.tarball }}
+          DIST_TAG: ${{ needs.build.outputs.dist_tag }}
         run: |
           set -euo pipefail
-          EXTRA_ARGS=(--access public --no-git-checks)
+          ARGS=(--access public)
           if [ "$DRY_RUN" = "true" ]; then
-            EXTRA_ARGS+=(--dry-run)
+            ARGS+=(--dry-run)
           else
-            EXTRA_ARGS+=(--provenance)
+            ARGS+=(--provenance)
           fi
-          PKG_ARGS=("${EXTRA_ARGS[@]}")
-          TAG="$(node -p 'const v = require("./packages/mcp-server/package.json").version; const m = /^[^-]+-([a-zA-Z][a-zA-Z0-9-]*)/.exec(v); m ? m[1] : ""')"
-          if [ -n "$TAG" ]; then
-            PKG_ARGS+=(--tag "$TAG")
+          if [ -n "$DIST_TAG" ]; then
+            ARGS+=(--tag "$DIST_TAG")
           fi
-          echo "▸ Publishing packages/mcp-server (${PKG_ARGS[*]})"
-          pnpm --filter @justfixit/mcp-server publish "${PKG_ARGS[@]}"
+          echo "▸ Publishing pkg/$TARBALL (${ARGS[*]})"
+          npm publish "pkg/$TARBALL" "${ARGS[@]}"

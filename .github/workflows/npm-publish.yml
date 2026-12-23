@@ -51,5 +51,10 @@ jobs:
           else
             EXTRA_ARGS+=(--provenance)
           fi
-          echo "▸ Publishing packages/mcp-server (${EXTRA_ARGS[*]})"
-          pnpm --filter @justfixit/mcp-server publish "${EXTRA_ARGS[@]}"
+          PKG_ARGS=("${EXTRA_ARGS[@]}")
+          TAG="$(node -p 'const v = require("./packages/mcp-server/package.json").version; const m = /^[^-]+-([a-zA-Z][a-zA-Z0-9-]*)/.exec(v); m ? m[1] : ""')"
+          if [ -n "$TAG" ]; then
+            PKG_ARGS+=(--tag "$TAG")
+          fi
+          echo "▸ Publishing packages/mcp-server (${PKG_ARGS[*]})"
+          pnpm --filter @justfixit/mcp-server publish "${PKG_ARGS[@]}"

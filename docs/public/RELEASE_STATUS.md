@@ -14,10 +14,10 @@ Service, Privacy Policy, and Legal FAQ are published at
   releases, and CycloneDX SBOM / third-party notices. See
   [GOVERNANCE.md](../../GOVERNANCE.md), [MAINTAINERS.md](../../MAINTAINERS.md),
   and [legal.justfixit.ai](https://legal.justfixit.ai).
-- **Release tags:** `v0.2.0-preview` is the current preview tag. Check out that
-  tag or build from `main`.
+- **Release tags:** `v0.3.0-preview` is the current preview tag (superseding
+  `v0.2.0-preview`). Check out that tag or build from `main`.
 - **Security note — do not use `v0.1.0`.** The `v0.1.0` tags still exist and
-  carry unsafe defaults that are fixed in `v0.2.0-preview`:
+  carry unsafe defaults that are fixed in `v0.2.0-preview` and later (`v0.3.0-preview`):
   - `justfixit-jfx` `v0.1.0`: the JFX CLI executed packages by default and did
     not verify signatures.
   - `justfixit-mcp` `v0.1.0`: the Streamable HTTP transport had no inbound

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Stdio entrypoints now use shared canonical path detection, including Windows paths and symlinked entrypoints, without starting the server when imported by an unrelated script of the same name.
+
 ---
 
 ## [0.2.0-preview] - 2026-12-09

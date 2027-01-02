@@ -7,9 +7,7 @@
  * `justfixit-mcp` or `node dist/index.js`), launches the stdio MCP server.
  */
 
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMainModule } from "./is-main-module.js";
 import { startStdioServer } from "./server.js";
 
 // Server
@@ -84,22 +82,6 @@ export { executeFixToolDefinition } from "./tools/execute-fix.js";
 export { reportOutcomeToolDefinition } from "./tools/report-outcome.js";
 export { searchToolDefinition } from "./tools/search.js";
 export { healthToolDefinition } from "./tools/health.js";
-
-function isMainModule(argv1: string | undefined, metaUrl: string): boolean {
-  if (!argv1) {
-    return false;
-  }
-  const canonical = (p: string): string => {
-    try {
-      return realpathSync(p);
-    } catch {
-      return resolve(p);
-    }
-  };
-  const a = canonical(argv1);
-  const b = canonical(fileURLToPath(metaUrl));
-  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-}
 
 if (typeof process !== "undefined" && isMainModule(process.argv[1], import.meta.url)) {
   startStdioServer().catch((err) => {

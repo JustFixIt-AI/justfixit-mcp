@@ -25,6 +25,7 @@ import {
   parseHttpAuthToken,
   type ServerConfig,
 } from "./config.js";
+import { isMainModule } from "./is-main-module.js";
 import { RateLimiter } from "./auth.js";
 import { captureMcpError } from "./observability.js";
 
@@ -1006,12 +1007,7 @@ export async function startStdioServer(config: ServerConfig = loadConfig()): Pro
 }
 
 // Run when executed directly (not imported)
-const isMain =
-  typeof process !== "undefined" &&
-  process.argv[1] &&
-  (process.argv[1].endsWith("/server.js") || process.argv[1].endsWith("/server.ts"));
-
-if (isMain) {
+if (typeof process !== "undefined" && isMainModule(process.argv[1], import.meta.url)) {
   startStdioServer().catch((err) => {
     console.error("[justfixit] Fatal error:", err);
     process.exit(1);
